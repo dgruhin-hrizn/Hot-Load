@@ -71,6 +71,7 @@ extension Snapshot {
         if mode == .off { return "Scheduling off" }
         let others = policy.apps.filter { $0.id != app.id && budgets[$0.id] != nil }.map(\.name)
         var parts = [String]()
+        if !cpu && memoryLimited?.contains(app.id) == true { parts.append("Memory pressure") }
         if !cpu && cooling?.reduced.contains(app.id) == true {
             parts.append("\(cooling?.reason ?? "Thermal limit") · thermal scale \(cooling?.scale ?? 100)%")
         }

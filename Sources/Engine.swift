@@ -120,6 +120,7 @@ final class Engine {
     private var lockFD: Int32 = -1
     private var omlx: Signal?
     private var lastActivity = Date.distantPast
+    private var memoryGuard = MemoryGuard()
     private var feedback = Feedback()
     private var thermalController = ThermalController()
     private let sensors = ThermalMonitor()
@@ -301,6 +302,7 @@ final class Engine {
         }
         ThermalController.apply(thermal,status:&cooling,apps:policy.apps,snapshot:&snap)
         snap.cooling = cooling
+        memoryGuard.apply(isolated || policy.memoryGuard != true ? .unknown : .read(),now:uptime,policy:policy,snapshot:&snap)
         if last != snap || now.timeIntervalSince(lastWrite) > 0.65 {
             var stamped = snap
             stamped.timestamp = now.timeIntervalSince1970

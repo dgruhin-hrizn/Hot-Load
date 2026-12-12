@@ -77,6 +77,8 @@ final class Controller: ObservableObject {
     var lastStepStamps = [String:Double]()
     var lastLogStep: Date?
     var wasSharing: Bool?
+    var memorySamples = [MemoryReading]()
+    var resident = [String:UInt64]()
     var measurements = [SessionPoint]()
     var transitions = [SharingChange]()
     var lastPoint = Date.distantPast
@@ -149,6 +151,7 @@ final class Controller: ObservableObject {
                 }
                 lastPoint = Date()
                 recordSession(now,at:lastPoint)
+                sampleMemory()
                 objectWillChange.send()
             }
             if snapshotChanged || cpuLoad != previousCPU { onTick?(snap) }

@@ -17,6 +17,17 @@ import Foundation
         log.poll(now:Date())
         precondition(log.acknowledgement == nil && log.lastPause?.1 == 1.25)
         try! handle.close()
+        var guardPolicy = Policy()
+        guardPolicy.memoryGuard = true
+        guardPolicy.apps[1].protect = true
+        var pressureGuard = MemoryGuard()
+        var observed = Snapshot(targets:["comfyui":90,"omlx":100],clients:["comfyui","omlx"])
+        pressureGuard.apply(.warning,now:0,policy:guardPolicy,snapshot:&observed)
+        precondition(observed.targets["comfyui"] == 90)
+        pressureGuard.apply(.critical,now:6,policy:guardPolicy,snapshot:&observed)
+        precondition(observed.targets == ["comfyui":35,"omlx":100])
+        pressureGuard.apply(.normal,now:7,policy:guardPolicy,snapshot:&observed)
+        precondition(pressureGuard.since == nil)
         var p = Policy()
         for n in 2...12 {
             if n > 2 { p.add(Workload(id:"test-\(n)",name:"Test",weight:1,source:.client)) }

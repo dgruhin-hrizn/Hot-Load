@@ -4,9 +4,9 @@ cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
 ./build.sh
 python3 Tools/check_bundle.py
-swiftc -swift-version 5 Sources/{Policy,Engine,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Tests/PolicyTests.swift -o build/test-policy
+swiftc -swift-version 5 Sources/{Policy,Engine,Memory,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Tests/PolicyTests.swift -o build/test-policy
 build/test-policy
-swiftc -swift-version 5 Sources/{Policy,Engine,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl,MenuBarLayout}.swift Helper/Session.swift Tests/ThermalTests.swift -o build/test-thermals
+swiftc -swift-version 5 Sources/{Policy,Engine,Memory,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl,MenuBarLayout}.swift Helper/Session.swift Tests/ThermalTests.swift -o build/test-thermals
 build/test-thermals
 swiftc -swift-version 5 Sources/MenuFan.swift Tests/MenuFanTests.swift -o build/test-menu-fan
 build/test-menu-fan

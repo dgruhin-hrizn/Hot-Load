@@ -41,6 +41,7 @@ struct Policy: Codable, Equatable {
         .init(id: "comfyui", name: "ComfyUI", weight: 50, source: .client, adapter:"client"),
         .init(id: "omlx", name: "oMLX", weight: 50, source: .client, adapter:"client")
     ]
+    var memoryGuard: Bool?
     var thermal: ThermalPolicy? = nil
     var boost: BoostSettings? = nil
     var valid: Bool {
@@ -150,6 +151,7 @@ struct Snapshot: Codable, Equatable {
     var cpuPauseMS: [String:Double]?
     var stepTimestamps: [String:Double]?
     var stepSeconds: [String:Double]?
+    var memoryLimited: [String]?
     var levels: [String:String] = [:]
 }
 

@@ -8,6 +8,7 @@ struct SessionPoint: Identifiable {
     let app: String
     let value: Double
     let metric: String
+    var competing = false
 }
 
 struct SharingChange: Identifiable {
@@ -32,7 +33,7 @@ extension Controller {
             acknowledged = change.1; lastAck = change.0
         }
         func append(_ id:String, _ value:Double, _ metric:String) {
-            measurements.append(.init(time:now,app:id,value:value,metric:metric))
+            measurements.append(.init(time:now,app:id,value:value,metric:metric,competing:state.targets.count > 1))
         }
         for (id,rate) in state.rates { append(id,rate,"tok/s") }
         for (id,seconds) in state.stepSeconds ?? [:] {
@@ -92,6 +93,11 @@ struct SessionPanel: View {
     @ObservedObject var model:Controller
     var desktop = false
     private var expanded: Bool { desktop || model.historyExpanded }
+    private func average(_ points:[SessionPoint]) -> String {
+        guard !points.isEmpty else { return "—" }
+        let mean = points.reduce(0.0) { $0 + $1.value } / Double(points.count)
+        return String(format:"%.1f  ·  %d samples",mean,points.count)
+    }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
@@ -101,6 +107,27 @@ struct SessionPanel: View {
                     Button(expanded ? "Show latest" : "View charts") { model.historyExpanded.toggle() }
                         .buttonStyle(.plain).foregroundColor(mint)
                 }
+            }
+            if desktop && !model.measurements.isEmpty {
+                Text("Samples by workload · last 15 minutes").font(.headline)
+                Text("Averages include every observed sample for this app. Model changes and render stages can affect rates.").foregroundColor(.secondary)
+                Grid(alignment:.leading,horizontalSpacing:28,verticalSpacing:6) {
+                    GridRow {
+                        Text("Workload"); Text("Metric"); Text("Alone"); Text("Concurrent")
+                    }.foregroundColor(.secondary)
+                    ForEach(model.policy.apps) { app in
+                        ForEach(["tok/s","s/step","s/it"],id:\.self) { unit in
+                            let samples = model.measurements.filter { $0.app == app.id && $0.metric == unit }
+                            if !samples.isEmpty {
+                                GridRow {
+                                    Text(app.name); Text(unit)
+                                    Text(average(samples.filter { !$0.competing }))
+                                    Text(average(samples.filter { $0.competing }))
+                                }.monospacedDigit()
+                            }
+                        }
+                    }
+                }.surface()
             }
             if !expanded {
                 ForEach(["tok/s","s/step","s/it"],id:\.self) { metric in

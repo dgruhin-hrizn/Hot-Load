@@ -57,6 +57,7 @@ struct Dashboard:View {
                         Button("Include installed apps…") { model.chooseIncludedApp() }
                         Connections(model:model)
                     case .performance:
+                        MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)
                     case .cooling:
                         HStack(alignment:.top,spacing:18) {
