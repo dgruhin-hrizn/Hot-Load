@@ -2,6 +2,16 @@ import Foundation
 
 @main struct Tests {
     static func main() {
+        let scratch = Store(root:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        try! scratch.prepare()
+        defer { try? FileManager.default.removeItem(at:scratch.root) }
+        let launcher = Launcher("ffmpeg",store:scratch,resources:scratch.root)!
+        precondition(Launcher("../test",store:scratch,resources:scratch.root) == nil)
+        try! launcher.install()
+        precondition(launcher.installed)
+        try! launcher.remove()
+        try! Data("keep".utf8).write(to:launcher.url)
+        precondition((try? launcher.install()) == nil && (try? launcher.remove()) == nil)
         var archive = ActivityArchive()
         let stamp = Date()
         let activity = Snapshot(targets:["alpha":50,"beta":50],clients:["alpha"],load:65,gpuPauseMS:["alpha":3])

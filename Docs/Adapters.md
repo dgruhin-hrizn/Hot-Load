@@ -81,3 +81,14 @@ Run the bundled command with Python 3.9 or newer. Use -B to keep the signed bund
     python3 -B "/Applications/Hot Load.app/Contents/Resources/Adapters/hotload.py" status
 
 For a stdio MCP host, use the same executable and arguments with mcp instead of status. This exposes workload IDs and performance measurements. Add --allow-requests only for trusted hosts. A request signals one configured GPU workload for 1–60 seconds. A replacement request, timeout or host disconnect releases it. It cannot execute commands or write preferences.
+
+## Hot Load 1.1
+
+Start a managed relay from Applications, then copy its temporary URL into the client. Restore the previous URL before stopping or quitting. For command-line FFmpeg, Blender and HandBrakeCLI, install the CPU launcher, copy its command and append arguments for a new job. Removing a registration does not uninstall the launcher. Remove the launcher first. Mac apps, native engines and third-party plugins remain unchanged.
+
+Fleet uses existing trusted SSH aliases, verified host keys and Python 3 on both Macs. Use Refresh capacity for a point-in-time comparison. The score adds 20 points per GPU job to the current GPU load. Lower scores rank first. This is a heuristic. The CLI skips stale, unavailable or actively limited hosts. Only supply trusted, interchangeable OpenAI-compatible endpoints with the same model. The selected host receives your request. It verifies the requested ID via /v1/models before submitting to /v1/chat/completions. Authentication headers and streaming are unsupported. Add Fleet chat in Applications on the destination to announce work to the coordinator.
+
+    fleet="/Applications/Hot Load.app/Contents/Resources/Adapters/fleet.py"
+    python3 -I -B -S "$fleet" status local my-studio
+    python3 -I -B -S "$fleet" choose local my-studio
+    python3 -I -B -S "$fleet" chat local:8080 my-studio:8080 < request.json

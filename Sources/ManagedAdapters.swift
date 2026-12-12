@@ -85,3 +85,30 @@ struct RelayControls:View {
         }
     }
 }
+
+struct LauncherControls:View {
+    @ObservedObject var model:Controller
+    let launcher:Launcher
+    var body:some View {
+        HStack {
+            if launcher.installed {
+                Label("Verified launcher",systemImage:"checkmark.seal").foregroundColor(mint)
+                Button("Copy command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString("'" + launcher.url.path.replacingOccurrences(of:"'",with:"'\\''") + "' ",forType:.string)
+                    model.checks[launcher.id] = "Paste in Terminal and append the tool’s arguments for a new job."
+                }
+                Button("Remove launcher") { modify(false) }
+            } else {
+                Button("Install CPU launcher") { modify(true) }
+                Text("New CLI jobs only · requires Python 3 and the selected tool").font(.caption)
+            }
+        }
+    }
+    func modify(_ install:Bool) {
+        do {
+            if install { try launcher.install() } else { try launcher.remove() }
+            model.checks[launcher.id] = install ? "Ready. Copy the command, then append the tool’s arguments." : "Launcher removed."
+        } catch { model.checks[launcher.id] = error.localizedDescription }
+    }
+}

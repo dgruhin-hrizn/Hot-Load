@@ -106,6 +106,9 @@ struct Connections: View {
                         }
                     }
                     if let app {
+                        if let base = Bundle.main.resourceURL, let launcher = Launcher(app.id,store:model.store,resources:base) {
+                            LauncherControls(model:model,launcher:launcher)
+                        }
                         if app.port != nil { RelayControls(model:model,app:app) }
                         Text("GPU · \(model.connection(app,cpu:false))     CPU · \(model.connection(app,cpu:true))").font(.callout)
                     }

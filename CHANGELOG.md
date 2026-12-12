@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 · development preview
+
+- Added managed relays, removable CPU launchers, an adapter contract harness and three creative CLI registrations.
+- Added opt-in Autopilot, a competition simulator, seven-day local activity summaries and signed updates on idle quit.
+- Added explicit SSH capacity checks and an optional fleet chat command. Tested with a temporary server on a second Mac. Production model routing remains unverified.
+
 ## 1.0.0 · December 12, 2026
 
 - Added local status and opt-in MCP demand, priority transfer, login support, diagnostic reports, update checks, scheduler benchmark and Standard cask.

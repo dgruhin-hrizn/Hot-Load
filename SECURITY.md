@@ -24,3 +24,9 @@ Security fixes target the latest release and main. Older versions do not have se
 | Releases | [Build](build.sh), [CI](.github/workflows/ci.yml), [packaging](.github/workflows/release.yml) | A checksum served beside an archive cannot establish its origin on its own. A GitHub attestation identifies the workflow and source revision of the listed artifacts. A Developer ID signature identifies the publisher. None of these checks certifies hardware safety. |
 
 Read [Privacy and permissions](PRIVACY.md) for network destinations, local retention and removal. Keep optional integrations disabled until you trust the processes they talk to.
+
+## 1.1 development preview
+
+The optional updater downloads the selected edition only. It checks the GitHub asset digest and extracts regular files to a fresh directory, checks the Developer ID requirement for the app and team, asks Gatekeeper for an assessment, verifies the version and edition, and repeats verification before an atomic exchange on idle quit. It does not request elevation. Keep it disabled for Homebrew installations. Use the update test harness only with release archives from a trusted source.
+
+Fleet requires explicitly selected, trusted SSH aliases. It enables neither remote login nor silent host key acceptance. No network discovery is performed. A trusted Mac or its local inference service can see any request sent there. Use equivalent servers and a non-sensitive test request first. A model name match alone cannot establish the integrity of a model or server.

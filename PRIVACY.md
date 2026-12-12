@@ -1,8 +1,8 @@
 # Privacy and permissions
 
-Hot Load 1.0.0 · December 12, 2026
+Hot Load 1.1.0 · December 12, 2026
 
-**No account, analytics, ads, crash uploader, cloud backend or automatic updater.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
+**No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
 ## What crosses a boundary
 
@@ -44,6 +44,13 @@ Hot Load 0.6 can read a selected local ComfyUI server log for progress and pacin
 
 Memory history and the resident sizes of watched app processes stay in memory. The engine library checks common application and CLI paths locally. Automation saves rules in rules.json beside the policy. Tagged Python rates include a truncated hash of the supplied context. Avoid secrets in that context. A hash can be matched to known inputs.
 
-Daily update checks are off by default. Checking now or opting in sends an HTTPS request to api.github.com for the latest release tag. GitHub sees your IP address and normal HTTP metadata. No workload data is attached. Installation remains manual.
+Daily update checks are off by default. Checking now or opting in sends an HTTPS request to api.github.com for the latest release tag. GitHub sees your IP address and normal HTTP metadata. No workload data is attached. Direct installations can also opt in to verified updates on idle quit.
 
 The report exports counts and mode. Priority exports also include workload IDs and scheduling preferences. Inspect files before sharing. The optional stdio agent exposes IDs, budgets and measurements to its host, which may forward them to a model provider. Only enable requests with a trusted host. Requests can change other jobs’ budgets for up to a minute per call and can be renewed.
+
+## Optional 1.1 features
+
+- Managed relays run until stopped or the app quits. Their loopback ports change on restart. They finish accepted streams on a normal stop. Installed creative CPU launchers are executable scripts named launch-ID under the local support directory. Removing the launcher leaves the original apps untouched.
+- Seven-day history stores per-minute activity counts by workload ID and system load in activity-v1.json. Switch history off to delete it. Pruning runs while Hot Load is running and on the next launch.
+- Fleet saves SSH aliases in app preferences. Refresh invokes SSH only for the selected trusted hosts. The command returns aggregate load, pressure-limit status and job counts. The separate chat CLI sends input to one chosen host over SSH and asks that host to submit it to a loopback server. Only use endpoints and Macs you trust. A verified host key identifies a machine, not which process owns a port. No retries, URL discovery or background scanning.
+- Automatic updates are off by default. When enabled, GitHub and its download host receive a request for your edition. Hot Load checks the release digest, Apple signature, publisher, version, edition and Gatekeeper assessment. Quit while idle without active relays or fan overrides to install. Homebrew users should leave automatic installation disabled.

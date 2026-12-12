@@ -50,3 +50,9 @@ For latency-sensitive work, try **Keep at full speed** on the interactive worker
 ## CPU encoding
 
 Run `python3 -B Tools/live_encode.py` with FFmpeg and libx264 installed. The installed signed app completed a 180-frame 720p encode in 0.71, 1.14 and 0.71 seconds at 100%, 50% and 100% CPU targets. All three files were byte-identical. The test checks for actual wait telemetry and idle release.
+
+## 1.1 development checks
+
+The local suite passed 21 Python tests, Swift and C++ checks, and both reference adapter contracts. The CPU launcher produced the same FFmpeg file with a 50% cap and after recovery. Blender and HandBrakeCLI have launch templates only. The fleet test used SSH and a temporary loopback fixture on a second Mac. A matching request was received once and an incorrect model was rejected. This does not measure real distributed inference.
+
+The updater test extracted both signed editions into private temporary folders, verified them, exercised a reversible filesystem exchange and rejected modified files and mismatched versions. Run ./Tools/check_updates.sh with the absolute directory of the two archives matching the checkout. This test leaves Applications alone. A production unattended upgrade is unverified.
