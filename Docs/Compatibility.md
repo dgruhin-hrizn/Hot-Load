@@ -1,4 +1,6 @@
-# Hot Load 1.0.0 compatibility and test results
+# Hot Load compatibility and test results
+
+## 1.0.0 release
 
 December 12, 2026 · one Apple Silicon Mac Studio. The tests used temporary state, local fixtures and dedicated engine processes. No production models, endpoints, user files or live fan overrides were required.
 
@@ -63,7 +65,18 @@ The 1.1.0 CPU adapter ran HandBrakeCLI x264 on a generated clip (2.57 seconds un
 
 For 1.1.1, two separate Macs ran temporary llama.cpp b13171 servers using the same tiny 15M GGUF with different model aliases and synthetic load readings. Each host generated 16 tokens for its matching alias, including when the only compatible host ranked busier. The unknown-model request was refused. Both server logs showed one generation apiece. This checks routing behavior. It does not measure distributed throughput or imply that two servers with the same model name have equivalent weights.
 
-A private 240-transition test exercised twelve independent IDs on CPU and GPU with Auto, Off and Adaptive policies, changes in membership, caps and return to idle. The observed 95th percentile was 133 ms and maximum was 150 ms. Run \`python3 -B Tools/stress.py --cycles 240\` after building. The test uses an isolated coordinator with synthetic clients.
+A private 240-transition test exercised twelve independent IDs on CPU and GPU with Auto, Off and Adaptive policies, changes in membership, caps and return to idle. The observed 95th percentile was 133 ms and maximum was 150 ms.
+
+A second run on the installed 1.1.1 build took 132 ms at the 95th percentile and 142 ms at most across 480 transitions. These timings start after the synthetic clients change activity and end when the private coordinator publishes the expected policy and membership. They measure scheduling responsiveness. Actual work can take longer to respond because adapters wait for an opportunity to pause.
+
+To repeat either check, run one command from the project root. The first uses a local build. The second starts an isolated instance of the installed executable with temporary settings, leaving the running app alone.
+
+```sh
+python3 -B Tools/stress.py --cycles 240
+python3 -B Tools/stress.py --app "/Applications/Hot Load.app" --cycles 480
+```
+
+In a separate check with two synthetic clients, the background GPU pacing target moved from 100% alone to 15% during the initial interactive burst and 30% during sustained activity. The interactive target remained at 100%. Switching to equal priorities produced 50% for each. The remaining client returned to 100% when its peer finished. These targets guide cooperative pacing and do not reserve physical GPU cores.
 
 Both signed 1.1.0 editions upgraded to their corresponding 1.1.1 candidates in temporary directories. The harness checked wrong-edition refusal, retention of the previous version, downgrade rejection and a new engine heartbeat. This exercises the installer separately from the GitHub download and application quit sequence.
 
