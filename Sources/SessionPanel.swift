@@ -90,13 +90,14 @@ extension Controller {
 
 struct SessionPanel: View {
     @ObservedObject var model:Controller
-    private var expanded: Bool { model.historyExpanded }
+    var desktop = false
+    private var expanded: Bool { desktop || model.historyExpanded }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
                 Text(expanded ? "Performance · 15 min" : "Latest measurements").font(.headline)
                 Spacer()
-                if !model.measurements.isEmpty {
+                if !desktop && !model.measurements.isEmpty {
                     Button(expanded ? "Show latest" : "View charts") { model.historyExpanded.toggle() }
                         .buttonStyle(.plain).foregroundColor(mint)
                 }
@@ -135,7 +136,7 @@ struct SessionPanel: View {
                             AxisMarks(values:.stride(by:.minute,count:5)) { _ in
                                 AxisGridLine(); AxisValueLabel(format:.dateTime.hour().minute())
                             }
-                        }.chartLegend(.hidden).frame(height:58)
+                        }.chartLegend(.hidden).frame(height:desktop ? 155 : 58)
                     let latest = Dictionary(grouping:points,by:\.app).compactMapValues(\.last)
                     ForEach(latest.keys.sorted(),id:\.self) { id in
                         if let p = latest[id] {

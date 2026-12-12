@@ -11,6 +11,8 @@ enum MainTab: String, CaseIterable {
 }
 
 final class Controller: ObservableObject {
+    @Published var dashboardPage = DashboardPage.overview
+    var openDashboard: (() -> Void)?
     let store: Store
     let engine: Engine
     @Published var policy: Policy
@@ -390,6 +392,9 @@ struct Panel: View {
                 }
                 Spacer()
                 if !model.settingsOpen {
+                    Button { model.openDashboard?() } label: {
+                        Label("Dashboard",systemImage:"macwindow").font(.callout)
+                    }.buttonStyle(.plain).help("Open the full dashboard and integration library.")
                     Button { model.settingsOpen = true } label: {
                         Image(systemName:"gearshape").font(.system(size:15)).frame(width:26,height:26)
                     }.buttonStyle(.plain).accessibilityLabel("Settings")

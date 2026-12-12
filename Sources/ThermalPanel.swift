@@ -174,13 +174,15 @@ private struct ThermalReadings: View {
 struct ThermalPanel: View {
     @ObservedObject var model:Controller
     @ObservedObject var boost:BoostSession
+    var fanPage:Bool? = nil
+    var isFans:Bool { fanPage ?? (model.mainTab == .fans) }
     var status:CoolingStatus { model.snap.cooling ?? CoolingStatus() }
     var hw:HardwareSample { status.hardware }
     var policy:ThermalPolicy { model.thermal }
     var fan:BoostSettings { model.fanSettings }
     var body: some View {
-        VStack(alignment:.leading,spacing:model.mainTab == .fans && fan.showCurve && fan.preset == .custom ? 8 : 13) {
-            if model.mainTab == .fans {
+        VStack(alignment:.leading,spacing:isFans && fan.showCurve && fan.preset == .custom ? 8 : 13) {
+            if isFans {
                 HStack {
                     Label(boost.running ? "Fan boost active" : hw.fanModes?.contains(1) == true ? "Manual control detected" : hw.fanModes?.isEmpty == false && hw.fanModes?.allSatisfy({ $0 == 0 }) == true ? "macOS controls the fans" : "Fan monitoring",systemImage:"fanblades.fill").font(.headline)
                     Spacer()
@@ -190,7 +192,7 @@ struct ThermalPanel: View {
                 }
             }
             ThermalReadings(hw:hw,pressure:status.pressure)
-            if model.mainTab == .fans {
+            if isFans {
                 #if ENABLE_FAN_BOOST
                 fans
                 #else

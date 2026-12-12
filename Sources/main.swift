@@ -22,6 +22,7 @@ func runLoop(_ action:@escaping ()->Void) {
 }
 
 final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    var dashboard:NSWindow?
     var item:NSStatusItem!
     private var menuFan: MenuFan?
     private var menuLayout: MenuBarLayout?
@@ -34,6 +35,7 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification:Notification) {
         do { controller = try Controller(store) }
         catch { NSAlert(error:error).runModal(); NSApp.terminate(nil); return }
+        controller.openDashboard = { [weak self] in self?.showDashboard() }
         host = NSHostingController(rootView:Panel(model:controller))
         host.sizingOptions = [.preferredContentSize]
         host.view.appearance = NSAppearance(named:.darkAqua)
@@ -145,6 +147,7 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         runLoop { [weak self] in self?.controller.refresh() }
+        if args.contains("--dashboard") { showDashboard() }
     }
     private func renderMenuBar() {
         guard let layout = menuLayout, let icon = menuIcon else { return }

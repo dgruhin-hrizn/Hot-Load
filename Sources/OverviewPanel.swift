@@ -30,6 +30,11 @@ extension Controller {
 
 struct OverviewPanel: View {
     @ObservedObject var model:Controller
+    var desktop = false
+    private func applications() {
+        if desktop { model.dashboardPage = .applications }
+        else { model.mainTab = .workloads }
+    }
     private var snap:Snapshot { model.snap }
 
     private var headline:String {
@@ -51,7 +56,7 @@ struct OverviewPanel: View {
                 HStack {
                     Text(headline).font(.system(size:18,weight:.semibold))
                     Spacer()
-                    Button("Edit priorities") { model.mainTab = .workloads }
+                    Button("Edit priorities") { applications() }
                         .buttonStyle(.plain).foregroundColor(mint).font(.callout)
                 }
                 if snap.mode == .off {
@@ -61,7 +66,7 @@ struct OverviewPanel: View {
                 if snap.targets.isEmpty && snap.cpuTargets.isEmpty {
                     Text(snap.mode == .off ? "Turn sharing on to use your saved priorities." : "Start a job in a connected app. When two jobs need the same resource, Hot Load uses your priorities.")
                         .fixedSize(horizontal:false,vertical:true).foregroundColor(muted)
-                    Button("Check connections") { model.cpuPage = false; model.mainTab = .workloads }
+                    Button("Check connections") { model.cpuPage = false; applications() }
                         .buttonStyle(.bordered)
                     ForEach(model.policy.apps) { app in
                         HStack {
@@ -77,7 +82,7 @@ struct OverviewPanel: View {
                             Divider()
                             Button {
                                 model.cpuPage = cpu
-                                model.mainTab = .workloads
+                                applications()
                                 model.focusApp = app.id
                             } label: {
                                 VStack(alignment:.leading,spacing:4) {
@@ -102,7 +107,7 @@ struct OverviewPanel: View {
                 Divider().frame(height:48)
                 load("GPU load",snap.load,model.history)
             }.surface().help("System-wide utilization over the last minute, including other apps.")
-            Button { model.mainTab = .fans } label: {
+            Button { if desktop { model.dashboardPage = .cooling } else { model.mainTab = .fans } } label: {
                 HStack {
                     Image(systemName:"thermometer.medium").foregroundColor(mint)
                     Text(degrees(hw.average))
