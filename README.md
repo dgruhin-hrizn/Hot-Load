@@ -16,7 +16,7 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 > **Before you install**
 >
-> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 0.7.0 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
+> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 1.0.0 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
@@ -37,14 +37,26 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 
 [Automation preview](Docs/automation.png) · [Fan Boost dashboard](Docs/dashboard-fans.png) · [Benchmarks and integration coverage](Docs/Compatibility.md) · [CLI and MCP](Docs/Adapters.md#hot-load-10-dashboard) · [Adapter protocol](Docs/Protocol.md)
 
-The 1.0.0 build and Homebrew cask are staged locally. The public links below refer to the previous release. Use the [0.7.0 verification guide](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.7.0/Docs/Verification.md) for those files.
+[Applications](Docs/dashboard-applications.png) · [Performance](Docs/dashboard-performance.png) · [Diagnostics](Docs/dashboard-diagnostics.png)
+
+### Homebrew · Standard edition
+
+Review the [cask](Casks/hot-load.rb) before trusting it. Skip this if you already installed either edition manually.
+
+~~~sh
+brew tap dgruhin-hrizn/hot-load https://github.com/dgruhin-hrizn/Hot-Load.git
+brew trust --cask dgruhin-hrizn/hot-load/hot-load
+brew install --cask dgruhin-hrizn/hot-load/hot-load
+~~~
+
+Older Homebrew versions may omit the trust command. Quit Hot Load before upgrading.
 
 ## Choose one download
 
-| [Release 0.7.0](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.7.0) | What it includes |
+| [Release 1.0.0](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.0.0) | What it includes |
 | --- | --- |
-| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.7.0/Hot-Load-0.7.0-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
-| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.7.0/Hot-Load-0.7.0-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
+| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.0.0/Hot-Load-1.0.0-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
+| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.0.0/Hot-Load-1.0.0-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
 
 [Verify the ZIP and publisher](Docs/Verification.md), extract the app and drag **Hot Load.app** to **Applications**. Open it from there and look for a fan or chip in the menu bar. Both editions keep the same settings and launch with boost off.
 

@@ -46,3 +46,7 @@ These are individual 1,000-token trials on one machine. More is better in both c
 | Both paced, Adaptive starting at 50% | 431.3 | 310.5 |
 
 For latency-sensitive work, try **Keep at full speed** on the interactive worker first. Pacing both sides can cause overlapping waits. Compare equivalent models, input sizes and work phases. The scheduler benchmark in Diagnostics tests transitions and tick latency only.
+
+## CPU encoding
+
+Run `python3 -B Tools/live_encode.py` with FFmpeg and libx264 installed. The installed signed app completed a 180-frame 720p encode in 0.71, 1.14 and 0.71 seconds at 100%, 50% and 100% CPU targets. All three files were byte-identical. The test checks for actual wait telemetry and idle release.
