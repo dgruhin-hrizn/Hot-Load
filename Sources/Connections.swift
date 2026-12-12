@@ -5,7 +5,7 @@ struct Installation {
     let label:String
     let url:URL
     static func find(_ id:String) -> Installation? {
-        let names = ["omlx":"oMLX","ollama":"Ollama","lm-studio":"LM Studio","jan":"Jan",
+        let names = ["blender":"Blender","omlx":"oMLX","ollama":"Ollama","lm-studio":"LM Studio","jan":"Jan",
                      "comfyui":"ComfyUI","draw-things":"Draw Things"]
         if let name = names[id] {
             for base in [URL(fileURLWithPath:"/Applications"),FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")] {
@@ -16,7 +16,7 @@ struct Installation {
                 }
             }
         }
-        let tools = ["llama":"llama-server","ollama":"ollama","whisper":"whisper-cli","mlx-lm":"mlx_lm.server","vllm":"vllm","strata":"strata"]
+        let tools = ["ffmpeg":"ffmpeg","handbrake":"HandBrakeCLI","llama":"llama-server","ollama":"ollama","whisper":"whisper-cli","mlx-lm":"mlx_lm.server","vllm":"vllm","strata":"strata"]
         if let tool = tools[id] {
             for base in ["/opt/homebrew/bin","/usr/local/bin"] {
                 let url = URL(fileURLWithPath:base).appendingPathComponent(tool)

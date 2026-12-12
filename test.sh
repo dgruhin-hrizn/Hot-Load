@@ -21,3 +21,5 @@ if command -v cargo >/dev/null; then
 else
     echo "Rust test skipped. Install Cargo and rustc 1.89+ to run it."
 fi
+python3 Tools/check_adapter.py -- python3 Adapters/example_worker.py
+python3 Tools/check_adapter.py --cpu -- python3 Adapters/example_worker.py
