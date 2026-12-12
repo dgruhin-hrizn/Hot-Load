@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hot Load — CPU & GPU sharing for Apple Silicon</title>
+<meta name="description" content="Keep local AI responsive during background work. A free, open-source macOS menu bar app for coordinating CPU and GPU workloads.">
+<meta name="color-scheme" content="dark">
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse 70% 600px at 85% 8%,#163538,transparent),#0b1016;color:#f3f6fa;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:auto;width:min(1140px,90%);--green:#67e9c5;--dim:#b6c2d1}
+a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+nav,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}header{height:96px;border-bottom:1px solid #ffffff1e}strong{font-size:23px;letter-spacing:-.8px}strong span{font-size:34px;color:var(--green);vertical-align:-3px}nav a{font-size:15px;color:white}section{padding:76px 0;border-bottom:1px solid #ffffff1e}
+.grid{display:grid;gap:5%;grid-template-columns:1fr 1fr;align-items:center}
+.hero{min-height:590px}.kicker,small{font:13px/1.6 ui-monospace,monospace;color:var(--green);letter-spacing:.05em}h1,h2,h3,p{margin:0 0 22px}h1,h2{font-size:clamp(46px,5vw,76px);line-height:1.03;letter-spacing:-.053em;margin:18px 0 24px}h2{font-size:clamp(36px,4vw,52px)}h3{font-size:24px;letter-spacing:-.6px}p{color:var(--dim);max-width:53ch}.hero p{font-size:20px}.action{display:inline-block;background:var(--green);color:#07281d;border-radius:10px;padding:13px 21px;font-weight:670;margin:8px 12px 14px 0}.hero small{display:block;color:var(--dim);letter-spacing:0}
+.panel{padding:30px;border:1px solid #ffffff24;border-radius:20px;background:linear-gradient(120deg,#1b2834,#101820);box-shadow:0 25px 60px #0005}button{appearance:none;background:transparent;color:var(--dim);border:1px solid #ffffff35;border-radius:7px;padding:9px 13px;font:inherit;font-size:14px;cursor:pointer}button[aria-pressed=true]{background:var(--green);color:#092f2c}button:hover{border-color:white}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 32px}.track{margin:10px 0 24px;height:12px;background:#06090b;border-radius:8px;overflow:hidden}.track div{height:100%;background:var(--green);border-radius:8px}#ml{background:#ffaf73}b{font-variant-numeric:tabular-nums}.panel p{font-size:14px;margin:0}video,img{width:100%;border:1px solid #ffffff20;border-radius:14px;display:block}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:35px;margin-top:38px}footer{padding:38px 0 60px;color:var(--dim);font-size:14px}li{margin-bottom:18px;color:var(--dim)}ol{padding-left:21px}
+@media(max-width:820px){.grid,.cards{grid-template-columns:1fr;gap:30px}section{padding:42px 0}nav{gap:13px}nav a{font-size:14px}header{height:auto;padding:16px 0}.panel{padding:20px}.row{gap:6px}h1{font-size:clamp(43px,10vw,68px)}}
+@media(prefers-reduced-motion:no-preference){.track div{transition:width .32s}}
+</style></head><body>
+<header><strong><span>∿</span> Hot Load</strong><nav><a href="#start">Setup</a><a href="#test">Benchmark</a><a href="https://github.com/dgruhin-hrizn/Hot-Load">GitHub ↗</a></nav></header>
+<main>
+<section class="grid hero"><div><div class="kicker">APPLE SILICON &nbsp; / &nbsp; macOS 14+</div>
+<h1>Keep AI fast<br>while you render.</h1>
+<p>Give interactive work room on your Mac. Hot Load asks cooperating background jobs to slow down when you need the GPU, then releases the limit when you’re done.</p>
+<a class="action" href="https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.0.0/Hot-Load-1.0.0-macOS-arm64.zip">Download Standard ↓</a> <a href="#editions">Compare editions</a>
+<small>1.0.0 · Free · MIT · Signed and notarized</small></div>
+<div class="panel"><div class="kicker">EXPLORE A MEASURED RUN</div>
+<div class="buttons" aria-label="Inference reservation"><button aria-pressed="false">Sharing off</button><button aria-pressed="true">50% reserved</button><button aria-pressed="false">80% reserved</button></div>
+<div aria-live="polite"><div class="row">Inference <b id="tokens">879.1 tok/s</b></div><div class="track"><div id="ll" style="width:62.8%"></div></div>
+<div class="row">Background compute <b id="matrices">369.2 matrices/s</b></div><div class="track"><div id="ml" style="width:46.15%"></div></div></div>
+<p>One Mac Studio running llama.cpp and MLX matrix multiplication. Inference stayed uncapped. Try a different reservation to see the tradeoff.</p></div></section>
+<section id="start"><div class="kicker">FIRST RUN</div><h2>Find out who’s yielding.</h2>
+<div class="grid"><a href="dashboard.png"><img src="dashboard.png" alt="Hot Load dashboard showing an example reservation and background target"></a><div><ol>
+<li>Open the menu bar app and choose <b>Dashboard → Applications</b>. Add a workload and test its connection.</li>
+<li>Connect a pacing adapter to a background worker. Monitoring alone cannot limit an arbitrary Mac app.</li>
+<li>Choose <b>Keep at full speed</b> for interactive inference. Start at equal GPU priorities. Look for a measured pause on the background worker before tuning.</li></ol>
+<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/Adapters.md">Connect your engine →</a></div></div></section>
+<section class="grid" id="test"><div><div class="kicker">30-SECOND BENCHMARK REPLAY</div><h2>See both sides of the tradeoff.</h2><p>In a 1,000-token test with a 15M model, protecting inference helped. Pacing both workers equally slowed both down. Your model, hardware and workload will change the result.</p>
+<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/Compatibility.md">Read the data and reproduce the test →</a></div>
+<video controls muted playsinline preload="none" poster="poster.jpg" aria-label="Silent replay of measured inference and background throughput"><source src="demo.mp4" type="video/mp4"></video></section>
+<section id="editions"><div class="kicker">CHOOSE ONE EDITION</div><h2>Your Mac. Your limits.</h2><div class="cards">
+<div><h3>Standard</h3><p>Independent CPU and GPU priorities, pressure limits, profiles and read-only fan monitoring. Start here.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.0.0">Get the signed build →</a></div>
+<div><h3>Fan Boost</h3><p>Add optional experimental fan controls. Overrides require administrator approval. Check hardware support and safety limits first.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/Thermals.md">Review fan safety →</a></div>
+<div><h3>Build an adapter</h3><p>Use Python, Swift, C++ or Rust to report active work and yield at safe boundaries. Test cancellation and stale budgets.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/Protocol.md">Read protocol v1 →</a></div>
+</div></section></main>
+<footer>HORIZN INC · Hot Load<nav><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/PRIVACY.md">Privacy</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/Verification.md">Verify downloads</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/issues">Support</a></nav></footer>
+<script>
+const buttons=document.querySelectorAll('button');
+buttons.forEach((button,index)=>button.onclick=()=>{
+ const [t,m]=[[364,743.9],[879.1,369.2],[1127.8,203]][index];
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ document.querySelector('#tokens').textContent=t.toFixed(1)+' tok/s';
+ document.querySelector('#matrices').textContent=m.toFixed(1)+' matrices/s';
+ document.querySelector('#ll').style.width=t/14+'%';
+ document.querySelector('#ml').style.width=m/8+'%';
+});
+</script></body></html>
