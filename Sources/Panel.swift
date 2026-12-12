@@ -13,6 +13,8 @@ enum MainTab: String, CaseIterable {
 final class Controller: ObservableObject {
     @Published var dashboardPage = DashboardPage.overview
     var openDashboard: (() -> Void)?
+    @Published var draft = Rule()
+    var automation = Automation()
     let store: Store
     let engine: Engine
     @Published var policy: Policy
@@ -86,6 +88,7 @@ final class Controller: ObservableObject {
     init(_ store: Store) throws {
         self.store = store
         engine = try Engine(store)
+        automation.rules = store.read("rules.json",[Rule].self) ?? []
         renderLog.path = UserDefaults.standard.string(forKey:"renderLog") ?? ""
         policy = try store.policy()
     }
@@ -138,7 +141,8 @@ final class Controller: ObservableObject {
                     policy = saved
                 }
             }
-            let now = try engine.tick(policy)
+            let effective = automation.resolve(policy,snapshot:snap,now:Date())
+            let now = try engine.tick(effective)
             boost.tick(now,policy:thermal,settings:fanSettings)
             let snapshotChanged = now != snap
             if snapshotChanged { snap = now }
@@ -432,6 +436,7 @@ struct Panel: View {
             } else {
             HStack {
                 Text("Sharing mode").font(.headline)
+                if let rule = model.automation.current { Text(rule.preset.rawValue + " rule").foregroundColor(mint) }
                 Spacer()
                 Picker("Sharing mode",selection:Binding(get:{model.policy.mode},set:{ mode in model.update { $0.mode = mode } })) {
                     Text("Automatic").tag(Mode.auto)

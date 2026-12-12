@@ -121,6 +121,7 @@ final class Engine {
     private var omlx: Signal?
     private var lastActivity = Date.distantPast
     private var memoryGuard = MemoryGuard()
+    private var references = SoloReference()
     private var feedback = Feedback()
     private var thermalController = ThermalController()
     private let sensors = ThermalMonitor()
@@ -148,7 +149,7 @@ final class Engine {
         }
     }
     deinit { if lockFD >= 0 { close(lockFD) } }
-    private func sample(_ name: String, at now: Date, ttl: Double, after: Double = 0, onStamp: ((Double)->Void)? = nil) -> Double? {
+    private func sample(_ name: String, at now: Date, ttl: Double, after: Double = 0, onStamp: ((Double)->Void)? = nil, context: ((String)->Void)? = nil) -> Double? {
         let url = store.file(name)
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return nil }
@@ -159,7 +160,11 @@ final class Engine {
         let n = read(fd,&data,96)
         guard n > 0 else { return nil }
         let fields = String(decoding:data.prefix(n),as:UTF8.self).split(whereSeparator: { $0.isWhitespace })
-        guard fields.count == 2, let time = Double(fields[0]), time >= after, let value = Double(fields[1]),
+        if let context, fields.count == 3 {
+            guard fields[2].count == 32, fields[2].allSatisfy({$0.isHexDigit}) else { return nil }
+            context(String(fields[2]))
+        } else if fields.count != 2 { return nil }
+        guard let time = Double(fields[0]), time >= after, let value = Double(fields[1]),
               (0...ttl).contains(now.timeIntervalSince1970-time), value > 0, value <= 1000000 else { return nil }
         onStamp?(time)
         return value
@@ -224,6 +229,7 @@ final class Engine {
         }
         for app in policy.apps where snap.cpuTargets[app.id] == nil { lastIdle["cpu:" + app.id] = now.timeIntervalSince1970 }
         snap.detected = discovery.detected(policy,now:now)
+        var tagged = [String:(String,Double)]()
         for app in policy.apps {
             if live.contains(app.id) {
                 let since = lastIdle[app.id] ?? 0
@@ -273,7 +279,11 @@ final class Engine {
                 } else { detail = focus ? "Watch focus" : "Watch launch" }
             }
             if active.contains(app.id) {
-                if let value = sample("rate-" + app.id,at:now,ttl:2,after:lastIdle[app.id] ?? 0) ?? signal?.rate, value > 0, value < 1000000 {
+                var stamp = 0.0
+                var key = ""
+                if let value = sample("rate-" + app.id,at:now,ttl:2,after:lastIdle[app.id] ?? 0,
+                                      onStamp:{ stamp = $0 },context:{ key = $0 }) ?? signal?.rate, value > 0, value < 1000000 {
+                    if !key.isEmpty && stamp > 0 { tagged[app.id] = (key,stamp) }
                     snap.rates[app.id] = (value*10).rounded()/10
                 }
                 snap.levels[app.id] = live.contains(app.id) ? "Cooperative" : "Observed"
@@ -292,7 +302,21 @@ final class Engine {
             pressure:isolated ? .nominal : .system,
             hardware:isolated ? HardwareSample() : sensors.read(now:uptime),now:uptime)
         // Keep the throughput controller from compensating for a thermal reduction.
-        snap.allocations = feedback.allocate(policy,active,rates:cooling.scale < 100 ? [:] : snap.rates,now:uptime)
+        var scheduling = policy
+        if let percent = policy.relativeGoal, cooling.scale == 100, policy.mode == .adaptive {
+            for index in scheduling.apps.indices {
+                let app = scheduling.apps[index]
+                guard app.goal == nil, live.contains(app.id), let rate = snap.rates[app.id] else { continue }
+                guard let (key,stamp) = tagged[app.id] else { continue }
+                if let baseline = references.observe(key:app.id + ":" + key,stamp:stamp,rate:rate,now:uptime,
+                        solo:active.count == 1 && app.ceiling(false) == 100) {
+                    if snap.references == nil { snap.references = [:] }
+                    snap.references?[app.id] = baseline
+                    scheduling.apps[index].goal = max(1,Int((baseline*Double(percent)/100).rounded()))
+                }
+            }
+        }
+        snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,now:uptime)
         snap.allocations = policy.capped(snap.allocations)
         snap.targets = snap.allocations
         // Protected workloads still reserve a share, while their own gate stays open.

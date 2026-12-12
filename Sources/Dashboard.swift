@@ -4,12 +4,13 @@ import Charts
 
 enum DashboardPage:String,CaseIterable {
     case overview = "Overview", applications = "Applications", performance = "Performance"
-    case cooling = "Cooling", diagnostics = "Diagnostics"
+    case automation = "Automation", cooling = "Cooling", diagnostics = "Diagnostics"
     var icon:String {
         switch self {
         case .overview: return "square.grid.2x2"
         case .applications: return "app.connected.to.app.below.fill"
         case .performance: return "chart.xyaxis.line"
+        case .automation: return "bolt.circle"
         case .cooling: return "fanblades"
         case .diagnostics: return "stethoscope"
         }
@@ -59,6 +60,7 @@ struct Dashboard:View {
                     case .performance:
                         MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)
+                    case .automation: AutomationPanel(model:model)
                     case .cooling:
                         HStack(alignment:.top,spacing:18) {
                             VStack(alignment:.leading) {

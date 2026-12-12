@@ -41,11 +41,12 @@ struct Policy: Codable, Equatable {
         .init(id: "comfyui", name: "ComfyUI", weight: 50, source: .client, adapter:"client"),
         .init(id: "omlx", name: "oMLX", weight: 50, source: .client, adapter:"client")
     ]
+    var relativeGoal: Int?
     var memoryGuard: Bool?
     var thermal: ThermalPolicy? = nil
     var boost: BoostSettings? = nil
     var valid: Bool {
-        (thermal?.valid ?? true) && (boost?.valid ?? true) &&
+        (10...100).contains(relativeGoal ?? 80) && (thermal?.valid ?? true) && (boost?.valid ?? true) &&
         (1...12).contains(apps.count) && Set(apps.map(\.id)).count == apps.count &&
         Set(apps.compactMap(\.includedBundle)).count == apps.compactMap(\.includedBundle).count &&
         apps.allSatisfy { (1...100).contains($0.weight) && (1...100).contains($0.cpuShare) &&
@@ -151,6 +152,7 @@ struct Snapshot: Codable, Equatable {
     var cpuPauseMS: [String:Double]?
     var stepTimestamps: [String:Double]?
     var stepSeconds: [String:Double]?
+    var references: [String:Double]?
     var memoryLimited: [String]?
     var levels: [String:String] = [:]
 }

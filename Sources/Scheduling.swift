@@ -55,3 +55,25 @@ struct Feedback {
         return result
     }
 }
+
+// Only samples explicitly tagged by a producer as the same model, engine and phase
+// can establish a reference. Forget baselines on restart and after fifteen minutes.
+struct SoloReference {
+    private var samples = [String:[(Double,Double)]]()
+    private var lastStamp = [String:Double]()
+    mutating func observe(key:String,stamp:Double,rate:Double,now:Double,solo:Bool) -> Double? {
+        if samples.count > 64 { samples.removeAll(); lastStamp.removeAll() }
+        var window = (samples[key] ?? []).filter { now-$0.0 < 900 }
+        if solo && lastStamp[key] != stamp {
+            window.append((now,rate))
+            lastStamp[key] = stamp
+        }
+        window = Array(window.suffix(30))
+        samples[key] = window
+        guard window.count >= 8 else { return nil }
+        let sorted = window.map(\.1).sorted()
+        let median = sorted[sorted.count/2]
+        guard sorted[sorted.count*3/4] - sorted[sorted.count/4] <= median * 0.2 else { return nil }
+        return median
+    }
+}

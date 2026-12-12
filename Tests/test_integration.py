@@ -206,3 +206,40 @@ class Integration(unittest.TestCase):
                 worker.kill()
                 worker.wait(timeout=3)
             self.wait(lambda s:s["targets"]=={"client":100})
+
+    def test_relative(self):
+        self.start("Adaptive")
+        path = self.root/"policy.json"
+        p = json.loads(path.read_text())
+        del p["apps"][-1]["goal"]
+        p["relativeGoal"] = 80
+        path.write_text(json.dumps(p))
+        with Client("client", self.root) as client:
+            self.wait(lambda s:bool(s["clients"]))
+            for _ in range(12):
+                client.report(80,context="private-fixture")
+                time.sleep(.2)
+            self.wait(lambda s:s.get("references",{}).get("client")==80)
+            self.assertNotIn("private-fixture",(self.root/"rate-client").read_text())
+            client.report(80)
+            self.wait(lambda s:not s.get("references") and s["rates"].get("client")==80)
+            client.report(80,context="different")
+            time.sleep(.3)
+            self.wait(lambda s:not s.get("references"))
+
+    def test_other_routes(self):
+        self.start()
+        service = Relay("client",self.port,0,self.root)
+        self.serve(service)
+        for path in ["/inference","/sdapi/v1/txt2img","/sdapi/v1/img2img","/v1/chat/completions","/completion"]:
+            with self.subTest(path=path):
+                self.fixture.release.clear()
+                c = http.client.HTTPConnection("127.0.0.1", service.server_port,timeout=5)
+                self.stack.callback(c.close)
+                c.request("POST",path,b"{}")
+                with c.getresponse() as response:
+                    self.assertEqual(response.status,200)
+                    self.wait(lambda s:s["targets"]=={"client":100})
+                    self.fixture.release.set()
+                    response.read()
+                self.wait(lambda s:not s["targets"])

@@ -17,6 +17,25 @@ import Foundation
         log.poll(now:Date())
         precondition(log.acknowledgement == nil && log.lastPause?.1 == 1.25)
         try! handle.close()
+        var reference = SoloReference()
+        for tick in 0..<8 {
+            let result = reference.observe(key:"a",stamp:Double(tick),rate:110,now:Double(tick),solo:true)
+            precondition(result == (tick == 7 ? 110 : nil))
+        }
+        precondition(reference.observe(key:"b",stamp:8,rate:70,now:8,solo:false) == nil)
+        precondition(reference.observe(key:"a",stamp:9,rate:70,now:950,solo:false) == nil)
+        var rule = Rule()
+        rule.trigger = .schedule
+        rule.start = 22
+        rule.end = 6
+        precondition(rule.matches(Policy(),busy:[],bundles:[],hour:0,onBattery:false))
+        precondition(!rule.matches(Policy(),busy:[],bundles:[],hour:6,onBattery:false))
+        var automation = Automation(rules:[Rule(workload:"omlx",preset:.interactive,favorite:"omlx")])
+        let start = Date()
+        let busySnapshot = Snapshot(targets:["omlx":100])
+        let temporary = automation.resolve(Policy(),snapshot:busySnapshot,now:start)
+        precondition(temporary.apps[1].weight == 75 && temporary.apps[1].cpuShare == 75)
+        precondition(automation.resolve(Policy(),snapshot:Snapshot(),now:start.addingTimeInterval(2)) == Policy())
         var guardPolicy = Policy()
         guardPolicy.memoryGuard = true
         guardPolicy.apps[1].protect = true

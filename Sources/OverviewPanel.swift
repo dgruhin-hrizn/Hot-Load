@@ -59,7 +59,9 @@ struct OverviewPanel: View {
                     Button("Edit priorities") { applications() }
                         .buttonStyle(.plain).foregroundColor(mint).font(.callout)
                 }
-                if snap.mode == .off {
+                if let rule = model.automation.current {
+                    Button("Active rule · " + rule.preset.rawValue) { model.dashboardPage = .automation; model.openDashboard?() }
+                } else if snap.mode == .off {
                     Button("Enable automatic sharing") { model.update { $0.mode = .auto } }
                         .help("Restore saved priorities, limits and thermal pacing.")
                 }

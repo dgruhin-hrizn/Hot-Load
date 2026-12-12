@@ -1,6 +1,7 @@
 """GPU Coordinator client. Standard library only. One lease per busy workload."""
 import contextlib
 import fcntl
+import hashlib
 import json
 import math
 import tempfile
@@ -47,11 +48,16 @@ class Client:
     def __exit__(self, *args):
         self.close()
 
-    def report(self, tokens_per_second):
+    def report(self, tokens_per_second, *, context=None):
         """Publish a current aggregate rate. Prefer samples ~0.5 s apart."""
         if self.role == "cpu" or self.handle is None or not math.isfinite(tokens_per_second) or not 0 < tokens_per_second <= 1e6:
             return
-        self._sample("rate", tokens_per_second)
+        # Identify comparable samples without putting model names on disk.
+        if context and self.role == "client":
+            key = hashlib.sha256(context.encode("utf-8")).hexdigest()[:32]
+            self._sample("rate", tokens_per_second, suffix=" " + key)
+        else:
+            self._sample("rate", tokens_per_second)
 
     def report_step(self, seconds):
         """Report elapsed wall time for a completed render step, including pacing."""
@@ -64,12 +70,12 @@ class Client:
             self.next_pause_report = now + 0.5
             self._sample("pause-cpu" if self.role == "cpu" else "pause-gpu", seconds * 1000)
 
-    def _sample(self, prefix, value):
+    def _sample(self, prefix, value, suffix=""):
         temp = None
         try:
             with tempfile.NamedTemporaryFile(dir=self.root, mode="w", delete=False) as f:
                 temp = Path(f.name)
-                f.write(f"{time.time():.6f} {value:.6f}\n")
+                f.write(f"{time.time():.6f} {value:.6f}{suffix}\n")
             temp.replace(self.root / f"{prefix}-{self.app_id}")
         except OSError:
             if temp:
