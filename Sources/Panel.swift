@@ -32,10 +32,12 @@ final class Controller: ObservableObject {
     @Published var thermalOpen = false
     @Published var settingsOpen = false
     @Published var rpmDraft: String?
-    @Published var readout = MenuReadout(rawValue:UserDefaults.standard.string(forKey:"menuReadout") ?? "") ?? .combined {
+    @Published var draggedMetric: MenuReadout.Metric?
+    @Published var dragOffset: CGFloat = 0
+    @Published var readout = MenuReadout.restore() {
         didSet {
             if !CommandLine.arguments.contains("--preview") {
-                UserDefaults.standard.set(readout.rawValue,forKey:"menuReadout")
+                UserDefaults.standard.set(try? JSONEncoder().encode(readout),forKey:"menuLayout")
             }
             onTick?(snap)
         }

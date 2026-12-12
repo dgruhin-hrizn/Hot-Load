@@ -1,4 +1,4 @@
-Hot Load for Apple Silicon   /   0.7.0
+Hot Load for Apple Silicon   /   0.8.0
 
 START HERE
 
@@ -8,7 +8,11 @@ In Workloads, leave Sharing mode on Automatic. Pick GPU or CPU and drag a priori
 
 Open Fans to see who controls the fans. For heat-based workload pacing, choose Workloads → Thermal limits.
 
-Use Gear → Menu bar → CPU, GPU, temperature and fans to see both system loads, average GPU temperature, and fan RPM. Choose CPU and GPU load for the two percentages alone. Hover for CPU and GPU load, fan targets, control modes and temperatures. Reading speeds requires no administrator access. Each menu bar reading has a fixed position, even when its digit count changes or a reading is unavailable. The fan icon sits beside the RPM reading and follows the fastest measured speed at a reduced visual rate. Choose Gear → Menu bar → Animate fan to pause it. Reduce Motion also stops animation.
+Open the gear to customize the menu bar. Minimal shows GPU load and scheduling. Balanced adds CPU load, GPU temperature and the fastest fan. Detailed stacks both fan speeds beside the rotor. Select individual readings, drag handles into order and close the panel to apply the preview. At least one reading stays visible.
+
+The bars show system CPU and GPU utilization. Thermometer fill follows macOS thermal pressure. A warning triangle indicates critical pressure. The rotor follows the fastest displayed fan. Reduce Motion or turning off Animate fan stops rotation.
+
+Hover over Hot Load to read scheduling details. A circle means idle, a power symbol means sharing is off, an eye means observation only and fast-forward means full speed. Arrows indicate competing work. An hourglass shows a requested limit. The pause symbol means an adapter reported a recent pacing wait. Choose the Scheduling menu in Settings for a symbol guide.
 
 Click the menu bar item to see a one-minute graph of overall utilization for the selected resource. It cannot tell you how much GPU time each app used.
 

@@ -47,29 +47,46 @@ final class SimulatedFans: FanDevice {
         var pair = hw
         pair.fanTargets = [1500,1600]
         pair.fanModes = [0,1]
-        let full = MenuReadout.cpuGPUThermals.columns(load:82,cpuLoad:7,hardware:pair)
-        precondition(full.map(\.text) == ["1200","1250","7%","82%","78°"])
-        precondition(full.map(\.label) == ["RPM 1","RPM 2","CPU","GPU","°C"])
-        precondition(MenuReadout.compact.columns(load:nil,cpuLoad:nil,hardware:pair).first?.text == "1250")
-        precondition(MenuReadout.fans.columns(load:nil,cpuLoad:nil,hardware:air).allSatisfy { $0.text == "—" })
         let single = HardwareSample(fans:[1320],fanCount:1)
-        for display in MenuReadout.allCases {
-            let empty = display.columns(load:nil,cpuLoad:nil,hardware:HardwareSample())
-            let held = MenuBarLayout(empty)
-            let fanSpeeds = [0,9,10,99,100,999,1_000,9_999,10_000,20_000]
-            let samples = [air,single,HardwareSample(temperatures:[120],fans:[20_000,999,1_000],fanCount:3)] +
-                fanSpeeds.map { HardwareSample(fans:[$0,$0],fanCount:2) }
-            for readings in samples {
+        for profile in MenuReadout.Profile.allCases {
+            let display = MenuReadout(profile)
+            let held = MenuBarLayout(display,snapshot:Snapshot(),cpuLoad:nil)
+            precondition(held.statusItemWidth <= 165)
+            for speed in [0,9,10,99,100,999,1000,9999,10000,20000] {
                 for load in [nil,0,9,10,99,100] {
-                    let columns = display.columns(load:load,cpuLoad:load,hardware:readings)
-                    let layout = MenuBarLayout(columns)
+                    var sample = Snapshot(load:load)
+                    sample.cooling = CoolingStatus(hardware:HardwareSample(temperatures:[120],fans:[speed,speed],fanCount:2))
+                    let layout = MenuBarLayout(display,snapshot:sample,cpuLoad:load)
                     precondition(held.frames == layout.frames && held.statusItemWidth == layout.statusItemWidth)
-                    precondition(zip(columns,layout.frames).allSatisfy { column, frame in
-                        (column.text as NSString).size(withAttributes:[.font:MenuBarLayout.font]).width <= frame.width
-                    })
                 }
             }
         }
+        let suite = UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        prefs.set("CPU, GPU, temperature and fans",forKey:"menuReadout")
+        precondition(MenuReadout.restore(prefs) == MenuReadout(.detailed))
+        var custom = MenuReadout(.minimal)
+        custom.toggle(.gpu)
+        custom.toggle(.activity)
+        precondition(custom.visible == [.activity])
+        custom.toggle(.fans)
+        custom.move(.fans,by:1)
+        precondition(custom.visible == [.activity,.fans])
+        prefs.set(try! JSONEncoder().encode(custom),forKey:"menuLayout")
+        precondition(MenuReadout.restore(prefs) == custom)
+        for indicator in MenuActivity.allCases {
+            precondition(NSImage(systemSymbolName:indicator.symbol,accessibilityDescription:nil) != nil)
+        }
+        precondition(MenuReadout(.balanced).speeds([1250,1200]) == [1250])
+        var state = Snapshot(targets:["a":50,"b":50],clients:["a"])
+        precondition(MenuActivity(state) == .limited)
+        state.gpuPauseMS = ["a":3]
+        precondition(MenuActivity(state) == .pacing)
+        state.targets["a"] = 100
+        precondition(MenuActivity(state) == .competing)
+        state.mode = .off
+        precondition(MenuActivity(state) == .off)
         var info = Snapshot()
         info.cooling = CoolingStatus(hardware:pair)
         let tip = MenuReadout.details(info,cpuLoad:31)

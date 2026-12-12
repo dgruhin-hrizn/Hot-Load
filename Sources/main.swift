@@ -25,8 +25,6 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var item:NSStatusItem!
     private var menuFan: MenuFan?
     private var menuLayout: MenuBarLayout?
-    private var menuReadout: MenuReadout?
-    private var menuColumns: [MenuReadout.Column] = []
     private var menuIcon: NSImage?
     private var panelOpen = false
     let popover = NSPopover()
@@ -132,20 +130,15 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         activity = ProcessInfo.processInfo.beginActivity(options:[.userInitiatedAllowingIdleSystemSleep],reason:"Update active GPU client budgets")
         controller.onTick = { [weak self] snap in
             guard let self, !self.panelOpen, let button = self.item.button else { return }
-            let hw = snap.cooling?.hardware ?? HardwareSample()
             let display = self.controller.readout
-            let columns = display.columns(load:snap.load,cpuLoad:self.controller.cpuLoad,hardware:hw)
-            if self.menuReadout != display {
-                self.menuLayout = MenuBarLayout(columns)
-                self.menuReadout = display
-                if let layout = self.menuLayout { self.item.length = layout.statusItemWidth }
-            }
-            if self.menuColumns != columns {
-                self.menuColumns = columns
+            let layout = MenuBarLayout(display,snapshot:snap,cpuLoad:self.controller.cpuLoad)
+            if self.menuLayout != layout {
+                if self.menuLayout?.size != layout.size { self.item.length = layout.statusItemWidth }
+                self.menuLayout = layout
                 self.renderMenuBar()
             }
             let tip = MenuReadout.details(snap,cpuLoad:self.controller.cpuLoad)
-            self.menuFan?.update(rpm:display.showsFans ? hw.fans.max() : nil, enabled:self.controller.animateFan)
+            self.menuFan?.update(rpm:display.showsFans ? layout.speeds.max() : nil, enabled:self.controller.animateFan)
             if button.toolTip != tip {
                 button.toolTip = tip
                 button.setAccessibilityLabel(tip.replacingOccurrences(of:"\n",with:", "))
@@ -155,7 +148,7 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     private func renderMenuBar() {
         guard let layout = menuLayout, let icon = menuIcon else { return }
-        item.button?.image = layout.image(columns:menuColumns,icon:icon)
+        item.button?.image = layout.image(icon:icon)
     }
 
     func capture() {

@@ -214,47 +214,124 @@ struct ThermalController {
     }
 }
 
-enum MenuReadout: String, CaseIterable {
-    case combined = "GPU and fan speeds"
-    case detailed = "GPU, temperature and fans"
-    case compact = "GPU and fastest fan"
-    case fans = "Fan speeds only"
-    case gpu = "GPU only"
-    case cpuGPU = "CPU and GPU load"
-    case cpuGPUFans = "CPU, GPU and fan speeds"
-    case cpuGPUThermals = "CPU, GPU, temperature and fans"
+enum MenuActivity: String, CaseIterable {
+    case idle = "Idle"
+    case off = "Sharing off"
+    case observing = "Watching only"
+    case unrestricted = "Full speed"
+    case competing = "Competing for time"
+    case limited = "Limit requested"
+    case pacing = "Pause measured"
 
-    var showsFans: Bool { self != .gpu && self != .cpuGPU }
-
-    private var showsCPU: Bool { self == .cpuGPU || self == .cpuGPUFans || self == .cpuGPUThermals }
-
-    struct Column: Equatable {
-        let text: String
-        let reserve: String
-        let label: String
+    init(_ snap:Snapshot) {
+        if snap.mode == .off { self = .off; return }
+        let gpu = snap.targets.filter { snap.clients.contains($0.key) }
+        let cpu = snap.cpuTargets
+        if gpu.isEmpty && cpu.isEmpty {
+            self = snap.targets.isEmpty ? .idle : .observing
+            return
+        }
+        func measured(_ targets:[String:Int], _ pauses:[String:Double]?) -> Bool {
+            targets.contains { $0.value < 100 && (pauses?[$0.key] ?? 0) > 0 }
+        }
+        if measured(gpu,snap.gpuPauseMS) || measured(cpu,snap.cpuPauseMS) {
+            self = .pacing
+        } else if gpu.values.contains(where:{$0 < 100}) || cpu.values.contains(where:{$0 < 100}) {
+            self = .limited
+        } else if cpu.count > 1 || (!gpu.isEmpty && snap.targets.count > 1) {
+            self = .competing
+        } else {
+            self = .unrestricted
+        }
     }
 
-    func columns(load: Int?, cpuLoad: Int?, hardware: HardwareSample) -> [Column] {
-        var result = [Column]()
-        if showsFans {
-            let speeds = hardware.fans
-            let first = self == .compact || speeds.count > 2 ? speeds.max() : speeds.first
-            result.append(Column(text:first.map(String.init) ?? "—",reserve:"20000",label:self == .compact || speeds.count > 2 ? "RPM" : "RPM 1"))
-            if self != .compact {
-                let second = speeds.count == 2 ? String(speeds[1]) : "—"
-                result.append(Column(text:second,reserve:"20000",label:"RPM 2"))
-            }
+    var symbol:String {
+        switch self {
+        case .idle: return "circle"
+        case .off: return "power"
+        case .observing: return "eye"
+        case .unrestricted: return "forward.fill"
+        case .competing: return "arrow.left.arrow.right"
+        case .limited: return "hourglass"
+        case .pacing: return "pause.circle.fill"
         }
-        if showsCPU { result.append(Column(text:cpuLoad.map { "\($0)%" } ?? "—",reserve:"100%",label:"CPU")) }
-        if self != .fans { result.append(Column(text:load.map { "\($0)%" } ?? "—",reserve:"100%",label:"GPU")) }
-        if self == .detailed || self == .cpuGPUThermals {
-            result.append(Column(text:hardware.average.map { "\(Int($0.rounded()))°" } ?? "—",reserve:"120°",label:"°C"))
+    }
+}
+
+struct MenuReadout: Codable, Equatable {
+    enum Metric:String, Codable, CaseIterable {
+        case cpu = "CPU load", gpu = "GPU load", temperature = "GPU temperature"
+        case fans = "Fan RPM", activity = "Scheduling"
+    }
+    enum FanMode:String, Codable, CaseIterable {
+        case both = "Both", fastest = "Fastest", first = "Fan 1", second = "Fan 2"
+    }
+    enum Profile:String, CaseIterable {
+        case minimal = "Minimal", balanced = "Balanced", detailed = "Detailed"
+    }
+    var order = Metric.allCases
+    var hidden = Set<Metric>()
+    var fanMode = FanMode.both
+    var visible:[Metric] { order.filter { !hidden.contains($0) } }
+    var showsFans:Bool { !hidden.contains(.fans) }
+
+    init(_ profile:Profile = .detailed) {
+        switch profile {
+        case .minimal: hidden = [.cpu,.temperature,.fans]
+        case .balanced: fanMode = .fastest
+        case .detailed: break
         }
-        return result
+    }
+
+    static func restore(_ defaults:UserDefaults = .standard) -> Self {
+        if let data = defaults.data(forKey:"menuLayout"),
+           let saved = try? JSONDecoder().decode(Self.self,from:data),
+           saved.order.count == Metric.allCases.count, Set(saved.order) == Set(Metric.allCases),
+           !saved.visible.isEmpty { return saved }
+        var layout = Self()
+        switch defaults.string(forKey:"menuReadout") {
+        case "GPU and fan speeds": layout.hidden = [.cpu,.temperature]
+        case "GPU, temperature and fans": layout.hidden = [.cpu]
+        case "GPU and fastest fan": layout.hidden = [.cpu,.temperature]; layout.fanMode = .fastest
+        case "Fan speeds only": layout.hidden = [.cpu,.gpu,.temperature,.activity]
+        case "GPU only": layout = Self(.minimal)
+        case "CPU and GPU load": layout.hidden = [.fans,.temperature]
+        case "CPU, GPU and fan speeds": layout.hidden = [.temperature]
+        case "CPU, GPU, temperature and fans": break
+        default: layout = Self(.balanced)
+        }
+        return layout
+    }
+
+    mutating func toggle(_ metric:Metric) {
+        if hidden.contains(metric) { hidden.remove(metric) }
+        else if visible.count > 1 { hidden.insert(metric) }
+    }
+
+    mutating func move(_ metric:Metric, by offset:Int) {
+        guard let source = order.firstIndex(of:metric) else { return }
+        let destination = min(order.count-1,max(0,source+offset))
+        order.remove(at:source)
+        order.insert(metric,at:destination)
+    }
+
+    func speeds(_ fans:[Int]) -> [Int] {
+        switch fanMode {
+        case .fastest: return fans.max().map { [$0] } ?? []
+        case .first: return Array(fans.prefix(1))
+        case .second: return Array(fans.dropFirst().prefix(1))
+        case .both: return Array(fans.prefix(2))
+        }
     }
 
     static func details(_ snapshot: Snapshot, cpuLoad: Int? = nil) -> String {
-        var lines = ["Hot Load"]
+        var lines = ["Hot Load · " + MenuActivity(snapshot).rawValue]
+        for (label,targets) in [("CPU",snapshot.cpuTargets),("GPU",snapshot.targets)] {
+            if targets.count > 1 { lines.append("\(label) · \(targets.count) competing workloads") }
+            for id in targets.keys.sorted() where label == "CPU" || snapshot.clients.contains(id) {
+                if let value = targets[id], value < 100 { lines.append("\(id) · \(label) target \(value)%") }
+            }
+        }
         if let cpuLoad { lines.append("CPU load \(cpuLoad)%") }
         if let load = snapshot.load { lines.append("GPU load \(load)%") }
         if let status = snapshot.cooling {

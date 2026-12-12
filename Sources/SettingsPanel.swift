@@ -18,24 +18,7 @@ struct SettingsPanel: View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
-            section("MENU BAR")
-            VStack(spacing:3) {
-                Picker("Show",selection:$model.readout) {
-                    ForEach(MenuReadout.allCases,id:\.self) { option in Text(option.rawValue).tag(option) }
-                }.padding(.bottom,6)
-                let hardware = model.snap.cooling?.hardware ?? HardwareSample()
-                let columns = model.readout.columns(load:model.snap.load,cpuLoad:model.cpuLoad ?? model.cpuHistory.last,hardware:hardware)
-                let icon = model.readout.showsFans && !hardware.fans.isEmpty ? Rotor.image(0) : NSImage(systemSymbolName:"cpu",accessibilityDescription:"Processor")!
-                Image(nsImage:MenuBarLayout(columns).image(columns:columns,icon:icon))
-                    .frame(maxWidth:.infinity,minHeight:40).background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:7))
-                    .accessibilityLabel(MenuReadout.details(model.snap,cpuLoad:model.cpuLoad))
-                Divider().padding(.vertical,4)
-                Toggle("Animate fan",isOn:$model.animateFan).toggleStyle(.switch).controlSize(.small)
-                    .frame(maxWidth:.infinity,alignment:.leading).disabled(!model.readout.showsFans)
-                    .help("Animate the fan beside the RPM reading. macOS Reduce Motion keeps the icon still.")
-            }.padding(12).background(RoundedRectangle(cornerRadius:12).fill(.white.opacity(0.055)))
-            Text("Changes are saved immediately. The menu bar refreshes when you close this panel.")
-                .font(.system(size:12)).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+            MenuEditor(model:model)
             if !model.message.isEmpty { Text(model.message).font(.caption).foregroundColor(.orange) }
             section("DATA SOURCES & HELP").padding(.top,8)
             VStack(spacing:2) {
@@ -64,5 +47,87 @@ struct SettingsPanel: View {
                     .help("Stop fan control first and check that every fan says Automatic before quitting.")
             }
         }.font(.system(size:13))
+    }
+}
+
+struct MenuEditor: View {
+    @ObservedObject var model:Controller
+    private let rowHeight:CGFloat = 29
+
+    var body:some View {
+        let layout = MenuBarLayout(model.readout,snapshot:model.snap,cpuLoad:model.cpuLoad ?? model.cpuHistory.last)
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text("Menu bar").font(.headline)
+                Spacer()
+                Text("\(Int(layout.statusItemWidth)) pt").monospacedDigit().foregroundColor(muted)
+            }
+            HStack(spacing:4) {
+                ForEach(MenuReadout.Profile.allCases,id:\.self) { profile in
+                    let preset = MenuReadout(profile)
+                    let selected = model.readout == preset
+                    Button { model.readout = preset } label: {
+                        Text(profile.rawValue).fontWeight(.medium)
+                            .frame(maxWidth:.infinity,minHeight:26)
+                            .background(selected ? mint.opacity(0.16) : Color.clear,in:RoundedRectangle(cornerRadius:7))
+                            .foregroundColor(selected ? mint : muted)
+                    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    .help(preset.visible.map(\.rawValue).joined(separator:", ") + (preset.showsFans ? " · " + preset.fanMode.rawValue : ""))
+                }
+            }.padding(3).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
+            let icon = layout.speeds.isEmpty ? NSImage(systemSymbolName:"cpu",accessibilityDescription:"Processor") ?? Rotor.image(0) : Rotor.image(0)
+            Image(nsImage:layout.image(icon:icon)).frame(maxWidth:.infinity,minHeight:38)
+                .background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:8))
+                .accessibilityLabel(MenuReadout.details(model.snap,cpuLoad:model.cpuLoad))
+            Text("Drag the handles to reorder. Close the panel to see changes.").font(.caption).foregroundColor(muted)
+            VStack(spacing:0) {
+                ForEach(model.readout.order,id:\.self) { metric in
+                    metricRow(metric,layout:layout)
+                }
+            }
+            Toggle("Animate fan",isOn:$model.animateFan).toggleStyle(.switch).controlSize(.small)
+                .disabled(!model.readout.showsFans).help("Animation follows the fastest displayed fan and respects Reduce Motion.")
+        }
+    }
+
+    private func metricRow(_ metric:MenuReadout.Metric,layout:MenuBarLayout) -> some View {
+        let shown = !model.readout.hidden.contains(metric)
+        let dragging = model.draggedMetric == metric
+        return HStack(spacing:8) {
+            Image(systemName:"line.3.horizontal").foregroundColor(muted)
+                .frame(width:26,height:rowHeight).contentShape(Rectangle())
+                .help("Drag up or down to move " + metric.rawValue)
+                .gesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
+                    .onChanged { value in
+                        model.draggedMetric = metric
+                        model.dragOffset = value.translation.height
+                    }.onEnded { value in
+                        model.draggedMetric = nil
+                        model.dragOffset = 0
+                        model.readout.move(metric,by:Int((value.translation.height / rowHeight).rounded()))
+                    })
+            Toggle(metric.rawValue,isOn:Binding(get:{ shown },set:{ _ in model.readout.toggle(metric) }))
+                .toggleStyle(.checkbox).disabled(shown && model.readout.visible.count == 1)
+                .accessibilityAction(named:"Move up") { model.readout.move(metric,by:-1) }
+                .accessibilityAction(named:"Move down") { model.readout.move(metric,by:1) }
+            Spacer()
+            if metric == .fans {
+                Picker("Fan readings",selection:$model.readout.fanMode) {
+                    ForEach(MenuReadout.FanMode.allCases,id:\.self) { mode in Text(mode.rawValue).tag(mode) }
+                }.labelsHidden().frame(width:108).disabled(!shown)
+            } else if metric == .activity {
+                Menu {
+                    ForEach(MenuActivity.allCases,id:\.self) { state in
+                        Label(state.rawValue,systemImage:state.symbol)
+                    }
+                } label: { Label(layout.activity.rawValue,systemImage:layout.activity.symbol) }
+                    .fixedSize().help("Scheduling symbols. The pause icon requires a recent measured wait.")
+            } else if metric == .temperature {
+                Text(layout.pressure.rawValue + " pressure").font(.caption).foregroundColor(muted)
+                    .help("Thermometer fill follows macOS thermal pressure. A triangle means critical pressure.")
+            }
+        }.frame(height:rowHeight)
+            .background(dragging ? Color(white:0.22) : .clear,in:RoundedRectangle(cornerRadius:6))
+            .offset(y:dragging ? model.dragOffset : 0).zIndex(dragging ? 1 : 0)
     }
 }
