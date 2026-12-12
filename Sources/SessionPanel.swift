@@ -62,11 +62,15 @@ extension Controller {
             if !cpu && app.id == "comfyui", let acknowledged, acknowledged == target, acknowledged < 100 {
                 return "Adapter acknowledged \(acknowledged)%"
             }
-            return target == 100 ? "Connected · unrestricted" : "Connected · awaiting pause report"
+            return target == 100 ? "Connected · full speed" : "Connected · pause unconfirmed"
         }
-        if !cpu && target != nil { return "Activity detected · observe only" }
-        if snap.includedApps?.values.contains(app.id) == true || snap.detected.contains(app.id) || snap.status[app.id] == "Adapter ready" { return "Detected · waiting for work" }
-        return cpu ? "Waiting for CPU adapter" : snap.status[app.id] ?? "Waiting for adapter"
+        if !cpu && target != nil { return "Watching only" }
+        if app.includedBundle != nil && snap.includedApps?.values.contains(app.id) != true { return "Closed · watching for launch" }
+        if cpu { return "Waiting for CPU worker" }
+        if snap.status[app.id] == "Adapter ready" { return "Connected · idle" }
+        if snap.includedApps?.values.contains(app.id) == true { return "Open · waiting for GPU worker" }
+        if snap.detected.contains(app.id) { return "Server online · idle" }
+        return snap.status[app.id] ?? "Waiting for adapter"
     }
 
     func chooseRenderLog() {
@@ -86,13 +90,30 @@ extension Controller {
 
 struct SessionPanel: View {
     @ObservedObject var model:Controller
+    private var expanded: Bool { model.historyExpanded }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
-                Text("Session performance").font(.headline)
+                Text(expanded ? "Performance · 15 min" : "Latest measurements").font(.headline)
                 Spacer()
-                Text("Last 15 min").font(.caption).foregroundColor(muted)
+                if !model.measurements.isEmpty {
+                    Button(expanded ? "Show latest" : "View charts") { model.historyExpanded.toggle() }
+                        .buttonStyle(.plain).foregroundColor(mint)
+                }
             }
+            if !expanded {
+                ForEach(["tok/s","s/step","s/it"],id:\.self) { metric in
+                    if let point = model.measurements.last(where:{ $0.metric == metric }) {
+                        HStack {
+                            Text(model.policy.apps.first { $0.id == point.app }?.name ?? point.app).lineLimit(1)
+                            if metric == "s/it" { Text("Estimate").foregroundColor(muted) }
+                            Spacer()
+                            Text("\(point.value.formatted(.number.precision(.fractionLength(1)))) \(metric)").monospacedDigit().bold()
+                            Text(point.time,style:.time).font(.caption).foregroundColor(muted)
+                        }.help(metric == "tok/s" ? "Latest output speed. More tokens per second means faster generation." : "Latest render interval. Fewer seconds means faster rendering.")
+                    }
+                }
+            } else {
             ForEach(["tok/s","s/step","s/it"],id:\.self) { metric in
                 let points = model.measurements.filter { $0.metric == metric }
                 if !points.isEmpty {
@@ -124,10 +145,16 @@ struct SessionPanel: View {
                     }
                 }
             }
-            if model.measurements.isEmpty {
-                Text("Waiting for token rate or a completed render iteration.").font(.caption).foregroundColor(muted)
             }
-            if let change = model.transitions.last {
+            if model.measurements.isEmpty {
+                Text("Rates appear when a model reports tokens or a renderer finishes a step.").font(.callout).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+                if model.policy.apps.contains(where:{$0.id == "comfyui"}) {
+                    if model.renderLog.path.isEmpty {
+                        Button("Connect ComfyUI progress log…") { model.chooseRenderLog() }
+                    } else { Text("Listening for new ComfyUI progress").font(.callout).foregroundColor(mint) }
+                }
+            }
+            if expanded, let change = model.transitions.last {
                 Text("GPU sharing \(change.shared ? "started" : "ended") at \(change.time.formatted(date:.omitted,time:.standard)) · dashed markers on charts")
                     .font(.caption).foregroundColor(muted)
             }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 · December 12, 2026
+
+- Overview now leads with current sharing decisions, connection checks when idle, and a shortcut to the relevant workload. Latest measurements open into 15-minute charts.
+- Workloads separates saved priority from the live target, adds setup instructions to app cards and groups setup under Add workload.
+- Fans shows who controls cooling and puts Return to macOS at the top during an override.
+- Settings previews the menu bar layout. Priority presets now live beside the CPU and GPU selector.
+
 ## 0.6.0 · December 11, 2026
 
 - Redesigned the menu bar with fixed-width, stacked labels and readings.

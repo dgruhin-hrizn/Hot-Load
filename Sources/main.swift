@@ -58,7 +58,7 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         if preview {
             controller.engine.offline = true
-            controller.mainTab = args.contains("--overview") ? .overview : .workloads
+            controller.mainTab = args.contains("--overview") || args.contains("--idle") ? .overview : .workloads
             controller.snap = Snapshot(targets:["omlx":50,"comfyui":50],clients:["comfyui"],
                 status:["comfyui":"Pacing connected","omlx":"Generating · observed"],load:82)
             for i in 0..<60 { let wave = 17.0 * sin(Double(i)/3.0); controller.history.append(56 + Int(wave) + (i%7)*3) }
@@ -115,6 +115,13 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 controller.policy.set("comfyui",60,cpu:true)
                 controller.policy.apps[0].cpuMax = 55
                 controller.snap.cpuTargets = ["comfyui":55,"omlx":45]
+            }
+            if args.contains("--idle") {
+                controller.snap.targets = [:]
+                controller.snap.clients = []
+                controller.snap.status = ["comfyui":"Adapter ready","omlx":"Waiting for adapter"]
+                controller.measurements = []
+                controller.transitions = []
             }
             if args.contains("--settings") { controller.settingsOpen = true }
             if args.contains("--add") { controller.adding = true }

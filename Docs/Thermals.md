@@ -1,6 +1,6 @@
 # Thermals on Apple Silicon
 
-Open **Fans** for fan readings and control, or **Workloads → Thermals** for temperature-based workload pacing. The gear opens a separate Settings page. The menu bar stays still until the panel closes, while live sensors and pacing continue. On a fresh install or an upgrade from 0.2, **Monitor** shows readings without reducing work. The standard download always leaves fan control with macOS.
+Open **Fans** for fan readings and control, or **Workloads → Thermal limits** for temperature-based workload pacing. The gear opens a separate Settings page. The menu bar stays still until the panel closes, while live sensors and pacing continue. On a fresh install or an upgrade from 0.2, **Monitor** shows readings without reducing work. The standard download always leaves fan control with macOS.
 
 <img src="fans.png" width="432" alt="Fans tab in the Fan Boost edition with simulated readings">
 
@@ -17,7 +17,7 @@ The design uses capabilities across the M series. Read-only telemetry was checke
 
 ## Menu bar
 
-By default the menu shows GPU utilization and measured speeds, for example **82% · 1480 / 1490 RPM**. Choose **Gear → Menu bar** to add average GPU temperature, show the fastest fan, show only fan speeds or show only GPU load. With more than two fans, the menu bar uses the fastest fan. Hover or open Thermals for each fan’s actual RPM, target and reported mode, when available. A Manual label cannot identify which app or component changed a fan.
+By default the menu shows GPU utilization and measured speeds, for example **82% · 1480 / 1490 RPM**. Choose **Gear → Menu bar** to add average GPU temperature, show the fastest fan, show only fan speeds or show only GPU load. With more than two fans, the menu bar uses the fastest fan. Hover or open Fans for each fan’s actual RPM, target and reported mode, when available. A Manual label cannot identify which app or component changed a fan.
 
 A missing speed is never shown as zero. A fanless Mac falls back to GPU load. The readout uses the existing local sample, needs no helper and never starts boost. The display choice is stored separately from workload priorities.
 
@@ -49,7 +49,7 @@ The lower of the two scales wins. Reductions start immediately. Recovery waits t
 
 **Manual fan control is experimental.** Hardware testing covers one Mac Studio. Start with the standard edition if you only need workload pacing. Check [the privileged code and its limitations](../SECURITY.md) before granting access.
 
-Choose the **Fan Boost** ZIP on the [release page](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.6.0) and [verify the download](Verification.md). Quit the standard app and replace it with the Fan Boost edition. Both have the same name and share settings. The standard app has no privileged helper. To compile the optional edition yourself, run
+Choose the **Fan Boost** ZIP on the [release page](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.7.0) and [verify the download](Verification.md). Quit the standard app and replace it with the Fan Boost edition. Both have the same name and share settings. The standard app has no privileged helper. To compile the optional edition yourself, run
 
 ```sh
 ./build.sh --with-fan-boost

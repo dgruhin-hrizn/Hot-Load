@@ -1,22 +1,26 @@
-Hot Load for Apple Silicon   /   0.5.0
+Hot Load for Apple Silicon   /   0.7.0
 
 START HERE
 
-Hover over controls for instructions. Start with Auto and use Engines to add a trusted local server. Overview shows system load and temperatures. Choose Manage fans or open Fans to see measured speeds and control modes. Workloads contains CPU and GPU priorities. The back arrow returns to priorities.
+Start in Overview. The first card tells you which jobs are active. A target is a request to a connected worker. A reservation means Hot Load can ask other workers to yield. Click an active app to edit its saved priority.
+
+In Workloads, leave Sharing mode on Automatic. Pick GPU or CPU and drag a priority slider. With two connected workers, choose Presets → Split equally for 50/50. Start one job and check for Full speed. Start the other job and check both targets. If the status says Watching only, open How to apply limits for connection instructions. A measured pause confirms a recent wait.
+
+Open Fans to see who controls the fans. For heat-based workload pacing, choose Workloads → Thermal limits.
 
 Use Gear → Menu bar → CPU, GPU, temperature and fans to see both system loads, average GPU temperature, and fan RPM. Choose CPU and GPU load for the two percentages alone. Hover for CPU and GPU load, fan targets, control modes and temperatures. Reading speeds requires no administrator access. Each menu bar reading has a fixed position, even when its digit count changes or a reading is unavailable. The fan icon sits beside the RPM reading and follows the fastest measured speed at a reduced visual rate. Choose Gear → Menu bar → Animate fan to pause it. Reduce Motion also stops animation.
 
 Click the menu bar item to see a one-minute graph of overall utilization for the selected resource. It cannot tell you how much GPU time each app used.
 
-Choose Engines to see the registry. Adding a server enables checks on its listed local port. The optional library switch checks other listed servers until you close the panel. It never adds a priority automatically. Choose Add beside an engine, then change its port in the row menu if needed. An online server can be idle. A loaded model by itself creates no demand.
+Choose Workloads → Add workload → Local AI server… to see the registry. Adding a server enables checks on its listed local port. The optional library switch checks other listed servers until you close the panel. It never adds a priority automatically. Choose Add beside an engine, then change its port in the row menu if needed. An online server can be idle. A loaded model by itself creates no demand.
 
-You can add up to twelve workloads. Two example entries start at 50% each. You can remove either once another entry exists. The sliders and steppers keep all shares positive and the total at 100%. Moving one proportionally adjusts the rest. Choose Equalize to reset the split.
+You can add up to twelve workloads. Two example entries start at 50% each. You can remove either once another entry exists. The sliders and steppers keep all shares positive and the total at 100%. Moving one proportionally adjusts the rest. Choose Presets → Split equally to reset the split.
 
 GREEN means an active cooperating lease or recent GPU completion. ORANGE means observed activity or a priority request. A gray dot means no active demand. An unconnected app needs an adapter to yield. A demand signal alone can only make other cooperating workers slow down.
 
 INCLUDE APPS
 
-Choose Include Apps → Choose Apps… and select the apps you normally open from the Dock or Finder. Included apps show Open or Closed. CPU managed and GPU managed indicate separate busy adapters. Open · watch only means the app is visible and waiting for a worker. An idle app takes no share. Use the CPU and GPU tabs on the main page to set a share or maximum for an included app. Desktop apps need an adapter to follow those targets.
+Choose Add workload → Watch installed Mac apps… → Choose Apps… and select the apps you normally open from the Dock or Finder. Included apps show Open or Closed. CPU managed and GPU managed indicate separate busy adapters. Open · watch only means the app is visible and waiting for a worker. An idle app takes no share. Use the CPU and GPU tabs on the main page to set a share or maximum for an included app. Desktop apps need an adapter to follow those targets.
 
 CPU AND GPU
 
@@ -28,9 +32,9 @@ For a single-process CPU batch tool, add a named workload, select CPU → ••
 
 CHOOSE A MODE
 
-Auto divides all available shares among active entries. One active app gets 100%. With priorities of 50, 30 and 20, the first two get approximately 63 and 37 when the third is idle.
+Automatic divides all available shares among active entries. One active app gets 100%. With priorities of 50, 30 and 20, the first two get approximately 63 and 37 when the third is idle.
 
-Adaptive starts with Auto. In an app's options choose Set token goal and enter a measured rate to aim for. From fresh samples, the coordinator adjusts by up to five percentage points per second outside an 8% tolerance. A goal can borrow up to 40 points. A donor keeps at least five points, or its smaller starting share. Missing rates and changes in the active set reset the corresponding boost. If every app needs extra time there may be no donor. Short requests can finish before the controller reacts. Enter zero to clear a goal.
+Adaptive starts with Automatic. In an app's options choose Set token goal and enter a measured rate to aim for. From fresh samples, the coordinator adjusts by up to five percentage points per second outside an 8% tolerance. A goal can borrow up to 40 points. A donor keeps at least five points, or its smaller starting share. Missing rates and changes in the active set reset the corresponding boost. If every app needs extra time there may be no donor. Short requests can finish before the controller reacts. Enter zero to clear a goal.
 
 Old Fixed configurations open in Auto. Use Set max… on individual rows to keep a ceiling. Off sends 100% to all active workers and keeps monitoring.
 
@@ -54,7 +58,7 @@ Both modes only request increases. To finish, choose Return to macOS. Check that
 
 ADD A WORKLOAD
 
-Choose Add app and select an application to reserve priority while frontmost or open. A long-lived app watched while open reserves its share continuously. For a script, enter a name and copy its ID from the options menu. From the source folder, use this example to request priority for one command.
+Choose Add workload → Script, adapter or app trigger… and select an application to reserve priority while frontmost or open. A long-lived app watched while open reserves its share continuously. For a script, enter a name and copy its ID from the options menu. From the source folder, use this example to request priority for one command.
 
     python3 Adapters/gpucoord.py my-job -- sleep 15
 
@@ -76,4 +80,4 @@ https://github.com/dgruhin-hrizn/GPU-Coordinator
 SESSION PERFORMANCE
 Overview shows the effective target per active workload. Click a target to open its resource in Workloads. That row explains sharing, maximums, thermal limits and protection. Observed workloads reserve time. A connected adapter can receive targets. “Pause measured” confirms a recent completed wait. Older adapters may only confirm that they received a target.
 
-Overview keeps fifteen minutes of samples in memory. Dashed markers indicate when GPU sharing started or ended. Token rates come from reporting models, servers or clients. A renderer can report a completed step through the SDK. For a running ComfyUI installation, select its local server output log in Settings. Hot Load reads only new lines. Consecutive progress updates provide elapsed seconds per iteration, at the log’s one-second precision. Isolated updates show the progress bar’s estimate in s/it. Some workflows emit no progress lines. Disconnect the log in Settings at any time.
+Choose View charts in Overview for fifteen minutes of samples in memory. Dashed markers indicate when GPU sharing started or ended. Token rates come from reporting models, servers or clients. A renderer can report a completed step through the SDK. For a running ComfyUI installation, select its local server output log in Settings. Hot Load reads only new lines. Consecutive progress updates provide elapsed seconds per iteration, at the log’s one-second precision. Isolated updates show the progress bar’s estimate in s/it. Some workflows emit no progress lines. Disconnect the log in Settings at any time.

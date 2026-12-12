@@ -16,16 +16,16 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 > **Before you install**
 >
-> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 0.6.0 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
+> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 0.7.0 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
 ## Choose one download
 
-| [Release 0.6.0](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.6.0) | What it includes |
+| [Release 0.7.0](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.7.0) | What it includes |
 | --- | --- |
-| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.6.0/Hot-Load-0.6.0-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
-| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.6.0/Hot-Load-0.6.0-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
+| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.7.0/Hot-Load-0.7.0-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
+| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v0.7.0/Hot-Load-0.7.0-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
 
 [Verify the ZIP and publisher](Docs/Verification.md), extract the app and drag **Hot Load.app** to **Applications**. Open it from there and look for a fan or chip in the menu bar. Both editions keep the same settings and launch with boost off.
 
@@ -37,13 +37,15 @@ Click Hot Load in the menu bar to open the panel. It remembers the last tab you 
 
 ### Overview
 
-The top graphs show CPU and GPU use across the Mac. Below them, each active workload shows its CPU or GPU budget and the reason for it. Click a budget to open Workloads. Scroll down for GPU temperature, measured fan speeds and **Manage fans**.
+Start with the first card. **Waiting for work** shows which apps are ready. Choose **Check connections** to find setup instructions in Workloads. While jobs run, the card shows which apps are sharing time and why. Click an app to jump to its CPU or GPU controls, or choose **Edit priorities** to see all workloads.
 
-<img src="Docs/overview.png" width="432" alt="Overview showing a 40% ComfyUI GPU target, a 60% oMLX reservation, and token rate and render step charts with sharing markers">
+<p><img src="Docs/idle.png" width="365" alt="Idle Overview with Check connections and status for three apps"> <img src="Docs/overview.png" width="365" alt="Active Overview showing a 40% ComfyUI target, a 60% oMLX reservation and the latest measurements"></p>
+
+In this example, ComfyUI is asked to run at **40%** of worker time because oMLX has **60% reserved**. The **82% GPU load** below the card measures the whole Mac. Click the temperature and RPM row to open **Fans**.
 
 #### Reading session performance
 
-The dashboard plots up to 15 minutes of samples in memory. Each dot is a reading. The value and time beneath each chart identify the latest sample from that workload. A gap means Hot Load received no measurement during that interval.
+**Latest measurements** shows the most recent value and time for each metric. Choose **View charts** when samples appear to explore up to 15 minutes of history held in memory. Choose **Show latest** to return. Each dot is a reading. The value and time beneath each chart identify the latest sample from that workload. A gap means Hot Load received no measurement during that interval.
 
 | Reading | How to use it |
 | --- | --- |
@@ -51,13 +53,16 @@ The dashboard plots up to 15 minutes of samples in memory. Each dot is a reading
 | **Render · seconds/step** | Lower values mean faster steps. The value includes time spent yielding. It comes from the renderer or from elapsed times on consecutive steps in the selected ComfyUI log. Log-derived durations have one-second precision. |
 | **Progress estimate · seconds/iteration** | The progress bar’s own speed estimate, converted to seconds per iteration. Hot Load labels it **s/it** when the log provides a rate but there is no measured interval for that update. |
 
-Read the two charts over the same time window. A mint dashed line marks the start of GPU sharing and a gray dashed line marks its end. In the simulated example above, rendering takes roughly 9 seconds per step before sharing and 16 during sharing, while the model generates about 88 tok/s. Compare the same render stage across those markers to judge the tradeoff for your workload.
+Read the two charts over the same time window. A mint dashed line marks the start of GPU sharing and a gray dashed line marks its end. Compare the same render stage across those markers to judge the tradeoff for your workload.
 
 For live data, connect a model or adapter that reports token rate. For an existing ComfyUI process, open **Settings → Choose ComfyUI progress log…** and select its server output log. Hot Load starts at the end and reads new entries as they arrive. A render adapter can also report completed steps directly. [Adapter protocol](Docs/Protocol.md#optional-performance-measurements-in-060)
 
 ### Workloads
 
-Choose **CPU** or **GPU**, select **Auto**, then adjust the priority sliders for that resource. Read each worker’s live target to see the effect when jobs compete. A worker can use its full share of available time when running alone. Choose **Set max…** to keep a ceiling even then. For a new worker, start with the [connection walkthrough](#quick-start).
+1. Set **Sharing mode** to **Automatic**. Select **GPU** or **CPU** to edit that resource independently.
+2. Drag **Saved priority** on an app card. The other priorities adjust to keep the total at 100%. Choose **Presets → Split equally** to reset the split, or favor a specific app.
+3. Read the current target at the top right of the card. A job can run at full speed when alone unless a maximum or thermal limit applies. Use **Set max…** to cap a connected worker or **Set future max…** to save a limit for when it connects.
+4. Expand **How to connect** or **How to apply limits** if the app needs an adapter. For a new app, open **Add workload** and follow the [quick start](#quick-start).
 
 <img src="Docs/workloads.png" width="432" alt="Workloads with resource selection, per-app priorities and live targets">
 
@@ -67,16 +72,16 @@ A **priority** is the weight you configured. A **target** is the share of worker
 
 | Workload status | What Hot Load has seen |
 | --- | --- |
-| **Detected · waiting for work** | The app or adapter is visible. Hot Load is waiting for an activity signal. |
-| **Activity detected · observe only** | The workload can reserve a share. Enforcement depends on a cooperating worker. |
-| **Connected · awaiting pause report** | A worker is connected and has a limited target. A recent measured wait is still unavailable. |
+| **Connected · idle** | The adapter is ready. Start a job to see its active target. |
+| **Watching only** | The workload can reserve a share. Enforcement depends on a cooperating worker. |
+| **Connected · pause unconfirmed** | A worker is connected and has a limited target. A recent measured wait is still unavailable. |
 | **Adapter acknowledged 50%** | The connected ComfyUI adapter logged a target matching the coordinator’s current 50% request. |
 | **Pause measured · 12 ms** | The adapter recently reported one completed 12-millisecond pacing wait. The ComfyUI end-of-prompt summary, when available, separately reports total seconds paused across the prompt. |
-| **Connected · unrestricted** | The current target is 100%. |
+| **Connected · full speed** | The current target is 100%. |
 
 ### Fans
 
-Check **Live RPM**, **Target** and **Control** for each fan. Standard provides monitoring. In Fan Boost, choose **Fixed RPM**, enter a speed in the displayed range and click **Apply fixed RPM…**. Approve the macOS prompt. To end a session, click **Return to macOS** and confirm every fan shows **Automatic**. For temperature-based control, see [Use a temperature curve instead](#use-a-temperature-curve-instead).
+The heading shows who controls cooling. Check **Live RPM**, **Target** and **Control** for each fan. Standard provides monitoring. In Fan Boost, choose **Fixed RPM**, enter a speed in the displayed range and click **Apply fixed RPM…**. Approve the macOS prompt. To end a session, click **Return to macOS** at the top of Fans and confirm every fan shows **Automatic**. For temperature-based control, see [Use a temperature curve instead](#use-a-temperature-curve-instead).
 
 <img src="Docs/fans.png" width="432" alt="Fan Boost edition showing per-fan readings, a fixed RPM field and the Apply fixed RPM button">
 
@@ -87,12 +92,12 @@ Check **Live RPM**, **Target** and **Control** for each fan. Standard provides m
 Read each label above its value. In this example the two fans are turning at 1480 and 1490 RPM, CPU load is 31%, GPU load is 82%, and average GPU temperature is 74°C. The percentages cover the whole Mac. The fan icon sits beside the measured speeds in RPM. It follows the faster fan at a reduced visual speed. The screenshot uses simulated readings.
 
 - **Hover** over the icon for temperatures, pressure, fan targets and control modes. Click to open the panel. Hover over any mode, profile or priority slider to learn what it does before changing it.
-- **Gear → Menu bar** offers **CPU, GPU, temperature and fans** for CPU load, GPU load, GPU average temperature, and fan RPM together. You can also choose **CPU, GPU and fan speeds** or **CPU and GPU load**. The other layouts include GPU load, the fastest fan, fan speeds alone, or average GPU temperature. The icon and readings have fixed positions when numbers gain or lose digits. Dashes occupy the same slots when readings are unavailable.
+- Open the gear and use **Menu bar → Show** to preview a layout. The dropdown offers **CPU, GPU, temperature and fans** for CPU load, GPU load, GPU average temperature, and fan RPM together. You can also choose **CPU, GPU and fan speeds** or **CPU and GPU load**. The other layouts include GPU load, the fastest fan, fan speeds alone, or average GPU temperature. The icon and readings have fixed positions when numbers gain or lose digits. Dashes occupy the same slots when readings are unavailable.
 - **Animate fan** toggles motion independently of monitoring. macOS Reduce Motion also stops it. A fanless Mac shows a chip and GPU load. Monitoring needs no administrator access.
 
 The gear opens a **Settings page** in the panel. While the panel is open, the menu bar icon and numbers stay still so you can finish changing settings. The live readings inside Thermals, workload pacing and the fan watchdog keep running. Close the panel to see your new menu bar layout.
 
-<p><img src="Docs/settings.png" width="360" alt="Settings with eight display options, the animation switch, priority presets and links to local documentation"></p>
+<p><img src="Docs/settings.png" width="360" alt="Settings showing a live menu bar preview, animation switch, ComfyUI log picker and help"></p>
 
 ## Why we built it
 
@@ -103,12 +108,12 @@ Our first prototype let the renderer pause between batches of GPU work while the
 ## How it works
 
 1. **Detect demand.** A worker can announce when it starts and stops. The coordinator can also observe a local server's active requests. An idle model can stay in memory without reserving a share.
-2. **Divide the available time.** Your configured priorities always total 100%. In Auto, the coordinator divides those shares among active workloads and publishes a target for each. Adaptive can adjust the split using fresh token rates.
+2. **Divide the available time.** Your configured priorities always total 100%. In Automatic, the coordinator divides those shares among active workloads and publishes a target for each. Adaptive can adjust the split using fresh token rates.
 3. **Yield between batches.** A cooperating worker finishes a short batch, checks its target and waits before submitting more. At 50%, a batch that took 8 ms would normally be followed by about 8 ms of rest. The worker checks again as demand changes.
 
 ### What 50/50 means during a render
 
-Suppose a renderer and a chat model have equal priority in Auto. The renderer has a pacing adapter. The model has **Keep at full speed** enabled.
+Suppose a renderer and a chat model have equal priority in Automatic. The renderer has a pacing adapter. The model has **Keep at full speed** enabled.
 
 | What’s happening | Renderer target | Chat behavior |
 | --- | ---: | --- |
@@ -124,14 +129,14 @@ The two percentages on the sliders are **priorities**. A worker's live target de
 
 <p><img src="Docs/cpu.png" width="365" alt="Simulated CPU view with a 60% priority and a separate 55% maximum"></p>
 
-Select **CPU** or **GPU** above the rows. Each set of sliders totals 100%. Start with **Auto**. Try a 70/30 CPU split and a 20/80 GPU split. With both workers busy on both resources, those are their targets. If the second worker finishes its CPU work while still using the GPU, the first can use 100% of its own CPU time. The GPU split stays 20/80.
+Select **CPU** or **GPU** above the rows. Each set of sliders totals 100%. Start with **Automatic**. Try a 70/30 CPU split and a 20/80 GPU split. With both workers busy on both resources, those are their targets. If the second worker finishes its CPU work while still using the GPU, the first can use 100% of its own CPU time. The GPU split stays 20/80.
 
-- **Set max…** limits one worker on the selected resource even when it is alone. Type a whole percent and choose **Save**. Click the saved maximum to clear it. Other active workers can use the freed share. If every worker hits its ceiling, spare time stays unused.
+- **Set max…** limits one worker on the selected resource even when it is alone. Type a whole percent and choose **Save**. Click the saved maximum and choose **Clear limit** to remove it. Other active workers can use the freed share. If every worker hits its ceiling, spare time stays unused.
 - **Off** releases both sets of limits. GPU protection still respects an explicit maximum. Adaptive token goals affect GPU sharing only. Separately enabled thermal profiles can reduce GPU work even during solo use. Choose **Monitor** to disable thermal pacing.
-- **Upgrading** starts CPU priorities at your current GPU split. Old Fixed policies open in Auto. Recreate any desired permanent limits with **Set max…**.
+- **Upgrading** starts CPU priorities at your current GPU split. Old Fixed policies open in Automatic. Recreate any desired permanent limits with **Set max…**.
 - **Connecting workers** requires separate signals. Existing GPU clients keep working. Adding an app by focus or launch reserves GPU priority under that trigger. It cannot pace the selected process. Selecting a CPU priority alone never suspends a running Mac app.
 
-For a CPU batch job, choose **Add app**, give the job a name, select **CPU → ••• → Copy CPU launch command**, paste into Terminal, append the executable and arguments after the two dashes, then run it. Example for a workload named “Encode” with Python 3 installed
+For a CPU batch job, choose **Add workload → Script, adapter or app trigger…**, give the job a name, select **CPU → ••• → Copy CPU launch command**, paste into Terminal, append the executable and arguments after the two dashes, then run it. Example for a workload named “Encode” with Python 3 installed
 
 ~~~sh
 python3 -B "/Applications/Hot Load.app/Contents/Resources/Adapters/gpucoord.py" --cpu encode -- /usr/bin/gzip -c input.dat > output.gz
@@ -143,23 +148,21 @@ CPU percentages describe a worker’s running time. A 50% target can use half of
 
 ### Include desktop apps
 
-<p><img src="Docs/included-apps.png" width="365" alt="Include Apps showing a managed demo app, an open app in watch-only mode, and a closed app"></p>
-
-Choose **Include Apps → Choose Apps…**, then open an app from the Dock or Finder. The list matches it by bundle identifier and shows whether its CPU or GPU adapter is busy. An open app waiting for an adapter takes no share. Set priorities and maximums in **Workloads → CPU** and **Workloads → GPU**. Developers can use the [Swift SDK's bundle-based integration](Docs/Protocol.md#included-mac-apps) so each app finds its policy automatically.
+Choose **Workloads → Add workload → Watch installed Mac apps… → Choose Apps…**, then open an app from the Dock or Finder. The list matches it by bundle identifier and shows whether its CPU or GPU adapter is busy. An open app waiting for an adapter takes no share. Set priorities and maximums in **Workloads → CPU** and **Workloads → GPU**. Developers can use the [Swift SDK's bundle-based integration](Docs/Protocol.md#included-mac-apps) so each app finds its policy automatically.
 
 ## Quick start
 
 <p><img src="Docs/engines.png" width="383" alt="Hot Load’s engine library with example server connection states and Add controls"></p>
 
-1. **Choose workloads.** Open **Engines** for a local server, or **Add app** for an application, script or SDK client. A new configuration includes example ComfyUI and oMLX rows. Remove unused rows with their **•••** menus. The coordinator never installs an engine or plugin for you.
+1. **Choose workloads.** Open **Add workload → Local AI server…** for a local server, or **Add workload → Script, adapter or app trigger…** for an application, script or SDK client. A new configuration includes example ComfyUI and oMLX rows. Remove unused rows with their **•••** menus. The coordinator never installs an engine or plugin for you.
 2. **Check the connection.** For a server, confirm that you trust the service on the listed loopback port before choosing **Add**. Use **Added → Change port** if needed. The optional library scan stops when you leave the library. Online only means a server responded.
 3. **Connect a background worker.** Follow the [adapter instructions](Docs/Adapters.md) for your engine. For a custom worker, use **••• → Copy app ID** and supply that ID to the [SDK](Docs/Protocol.md). The green dot during work means a pacing client is connected. Orange indicates demand that can ask other workers to yield.
-4. **Start with Auto.** With two workloads, click **Equalize** for 50/50. Drag a slider or use its stepper to change priority. Other shares adjust to keep the total at 100%. For an interactive model, choose **••• → Keep at full speed** to reserve its share while allowing it to run without pauses.
-5. **Try it under load.** Start only the background job. Its target should reach 100% in Auto with thermal pacing on Monitor. Start a chat request and watch that target drop. When the request ends it should recover. If nothing changes, check the signal for the chat workload and the pacing adapter on the background job.
+4. **Start with Automatic.** With two connected workloads, click **Presets → Split equally** for 50/50. Drag a slider or use its stepper to change priority. Other shares adjust to keep the total at 100%. For an interactive model, choose **••• → Keep at full speed** to reserve its share while allowing it to run without pauses.
+5. **Try it under load.** Start the background job alone with no maximum and thermal pacing on Monitor. Look for **Full speed**. Start a chat request and watch that target drop. When the request ends it should recover. If nothing changes, check the signal for the chat workload and the pacing adapter on the background job.
 
 | Mode | When to use it |
 | --- | --- |
-| Auto | Share capacity across active workloads and return idle shares to busy workers. |
+| Automatic | Share capacity across active workloads and return idle shares to busy workers. |
 | Adaptive | Use **••• → Set token goal** on a worker with live rate data. The app adjusts shares as measurements arrive. Enter zero to clear a goal. |
 | Off | Release workload limits and keep monitoring. End a fan session separately with **Fans → Return to macOS**. |
 
@@ -167,7 +170,7 @@ For an oMLX server, **••• → Observe oMLX activity** can detect generatio
 
 ## Thermals
 
-Open **Workloads → Thermals** for temperature-based workload pacing. Open **Fans** for measured speeds and fan control.
+Open **Workloads → Thermal limits** for temperature-based workload pacing. Open **Fans** for measured speeds and fan control.
 
 **To manage heat through workload pacing**, leave **Monitor** selected for readings only, or choose **Auto** to respond to serious or critical pressure from macOS. This works on fanless Macs. **Quiet**, **Sustained** and **Custom** also use GPU temperature when available. Choose **GPU average** for a steadier signal or **Hottest GPU** to react to the warmest channel. Both curves use that choice.
 

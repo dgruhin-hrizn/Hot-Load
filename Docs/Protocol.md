@@ -25,7 +25,7 @@ Swift clients can call `GPUClient("encode", cpu: true, root: directory)`, then `
 
 ## Included Mac apps
 
-Select the app in **Include Apps**. A native app can use the Swift SDK with its own bundle identifier:
+Select the app in **Workloads → Add workload → Watch installed Mac apps…**. A native app can use the Swift SDK with its own bundle identifier:
 
 ~~~swift
 let gpu = GPUClient(application: .main)

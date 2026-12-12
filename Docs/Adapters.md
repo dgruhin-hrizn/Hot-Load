@@ -4,7 +4,7 @@ Use a single workload ID across observers and clients for the same work. A conne
 
 ## Local servers
 
-Open **Engines**. Adding a server enables checks on its listed loopback port. The library switch checks additional registry entries for this visit only. Names and default ports are suggestions. Add an entry before changing the port in its row menu. A generic OpenAI-compatible server can answer `/v1/models` without identifying the underlying product.
+Open **Workloads → Add workload → Local AI server…**. Adding a server enables checks on its listed loopback port. The library switch checks additional registry entries for this visit only. Names and default ports are suggestions. Add an entry before changing the port in its row menu. A generic OpenAI-compatible server can answer `/v1/models` without identifying the underlying product.
 
 - **llama.cpp** supports live observation through [server metrics](https://github.com/ggml-org/llama.cpp/tree/master/tools/server). Enable `--metrics` on a trusted local server. The coordinator reads `llamacpp:requests_processing`. It does not fetch slots, prompts or generated text.
 - **Strata** uses `/metrics/prometheus`. Both its Strata markers and the active-request gauge must be present. llama.cpp and Strata often default to port 8080. Give simultaneous servers distinct ports.

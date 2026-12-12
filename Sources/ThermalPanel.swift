@@ -180,6 +180,15 @@ struct ThermalPanel: View {
     var fan:BoostSettings { model.fanSettings }
     var body: some View {
         VStack(alignment:.leading,spacing:model.mainTab == .fans && fan.showCurve && fan.preset == .custom ? 8 : 13) {
+            if model.mainTab == .fans {
+                HStack {
+                    Label(boost.running ? "Fan boost active" : hw.fanModes?.contains(1) == true ? "Manual control detected" : hw.fanModes?.isEmpty == false && hw.fanModes?.allSatisfy({ $0 == 0 }) == true ? "macOS controls the fans" : "Fan monitoring",systemImage:"fanblades.fill").font(.headline)
+                    Spacer()
+                    if boost.running {
+                        Button("Return to macOS") { boost.stop() }.buttonStyle(.borderedProminent).tint(.orange)
+                    }
+                }
+            }
             ThermalReadings(hw:hw,pressure:status.pressure)
             if model.mainTab == .fans {
                 #if ENABLE_FAN_BOOST
@@ -290,7 +299,7 @@ struct ThermalPanel: View {
     }
     var boostControls: some View {
         let normalStop = boost.status == "Fan boost off" || boost.status == "Off · returned to macOS"
-        let message = normalStop ? blocked ?? "macOS in control" : boost.status
+        let message = normalStop ? blocked ?? (fixed ? "Hold until stopped" : "Run for 30 minutes") : boost.status
         let neutral = normalStop && (blocked == nil || (entry.isEmpty && hw.canBoost))
         return HStack(spacing:10) {
             VStack(alignment:.leading,spacing:4) {
@@ -298,13 +307,11 @@ struct ThermalPanel: View {
                     .font(.system(size:12,weight:.semibold)).monospacedDigit()
                     .lineLimit(2).minimumScaleFactor(0.92).help(message)
                 if !boost.running && neutral {
-                    Text(fixed ? "Until stopped · Admin approval" : "30 min · Admin approval").font(.system(size:11)).foregroundColor(muted)
+                    Text("Requires administrator approval").font(.system(size:11)).foregroundColor(muted)
                 }
             }.frame(maxWidth:.infinity,alignment:.leading)
             if boost.running {
-                Button { boost.stop() } label: { action("Return to macOS",.orange) }
-                    .buttonStyle(.plain)
-                    .help("Request automatic control now. Check the Control column for every fan before quitting.")
+                Image(systemName:"fanblades.fill").foregroundColor(mint)
             } else {
                 Button { start() } label: { action(fixed ? "Apply fixed RPM…" : "Start curve…",mint) }
                     .buttonStyle(.plain).disabled(blocked != nil).opacity(blocked == nil ? 1 : 0.5)
@@ -316,7 +323,7 @@ struct ThermalPanel: View {
     @ViewBuilder var fixedEditor: some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
-                Text("Target for all fans").font(.system(size:13,weight:.semibold))
+                Text("Minimum speed for all fans").font(.system(size:13,weight:.semibold))
                 Spacer()
                 if let range = hw.commonRPM {
                     Text("\(String(range.lowerBound))–\(String(range.upperBound)) RPM").foregroundColor(muted)
@@ -340,7 +347,7 @@ struct ThermalPanel: View {
                 caption(high == hw.fans.count ?
                     "Already at or above this target. The hold waits for speeds to fall. It never slows a fan." :
                     high > 0 ? "Only slower fans will speed up. Faster fans stay with macOS." :
-                    "Apply to remember this target and request fan control.")
+                    "Slower fans speed up. Faster fans stay under macOS control.")
             } else {
                 caption("Enter a speed within the range above.")
             }
@@ -392,7 +399,7 @@ struct ThermalPanel: View {
         if fixed { fixedEditor } else { curveEditor }
         boostControls
         if fixed {
-            caption("Experimental. Stop, quit, sleep or a safety check ends a hold. Check that each fan returns to Automatic. Saved speeds never start on their own.")
+            caption("Experimental. Holds end on Return to macOS, quit, sleep or a safety stop. Check for Automatic on every fan.")
         } else {
             caption("Experimental. Only raises speed. Use Return to macOS to end the curve. Check for Automatic above.")
         }

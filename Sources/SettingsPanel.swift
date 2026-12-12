@@ -20,18 +20,15 @@ struct SettingsPanel: View {
         VStack(alignment:.leading,spacing:10) {
             section("MENU BAR")
             VStack(spacing:3) {
-                ForEach(MenuReadout.allCases,id:\.self) { option in
-                    let chosen = model.readout == option
-                    Button { model.readout = option } label: {
-                        HStack {
-                            Image(systemName:chosen ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(chosen ? mint : muted)
-                            Text(option.rawValue)
-                            Spacer()
-                        }.frame(height:28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
-                        .help("Show this layout when the panel closes. Hover over the menu bar for the other readings.")
-                }
+                Picker("Show",selection:$model.readout) {
+                    ForEach(MenuReadout.allCases,id:\.self) { option in Text(option.rawValue).tag(option) }
+                }.padding(.bottom,6)
+                let hardware = model.snap.cooling?.hardware ?? HardwareSample()
+                let columns = model.readout.columns(load:model.snap.load,cpuLoad:model.cpuLoad ?? model.cpuHistory.last,hardware:hardware)
+                let icon = model.readout.showsFans && !hardware.fans.isEmpty ? Rotor.image(0) : NSImage(systemSymbolName:"cpu",accessibilityDescription:"Processor")!
+                Image(nsImage:MenuBarLayout(columns).image(columns:columns,icon:icon))
+                    .frame(maxWidth:.infinity,minHeight:40).background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:7))
+                    .accessibilityLabel(MenuReadout.details(model.snap,cpuLoad:model.cpuLoad))
                 Divider().padding(.vertical,4)
                 Toggle("Animate fan",isOn:$model.animateFan).toggleStyle(.switch).controlSize(.small)
                     .frame(maxWidth:.infinity,alignment:.leading).disabled(!model.readout.showsFans)
@@ -39,18 +36,8 @@ struct SettingsPanel: View {
             }.padding(12).background(RoundedRectangle(cornerRadius:12).fill(.white.opacity(0.055)))
             Text("Changes are saved immediately. The menu bar refreshes when you close this panel.")
                 .font(.system(size:12)).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
-            section(model.cpuPage ? "CPU PRIORITY PRESETS" : "GPU PRIORITY PRESETS").padding(.top,4)
-            HStack {
-                Button("Equalize") { model.update { $0.balance(cpu:model.cpuPage) } }.help("Divide priority equally across all apps.")
-                if model.policy.apps.contains(where:{ $0.id == "omlx" }) {
-                    Button("Inference 75%") { model.update { $0.set("omlx",75,cpu:model.cpuPage) } }.help("Give oMLX 75% and share the rest among other apps.")
-                }
-                if model.policy.apps.contains(where:{ $0.id == "comfyui" }) {
-                    Button("Rendering 75%") { model.update { $0.set("comfyui",75,cpu:model.cpuPage) } }.help("Give ComfyUI 75% and share the rest among other apps.")
-                }
-            }
             if !model.message.isEmpty { Text(model.message).font(.caption).foregroundColor(.orange) }
-            Divider()
+            section("DATA SOURCES & HELP").padding(.top,8)
             VStack(spacing:2) {
                 row("Choose ComfyUI progress log…","waveform.path.ecg","Read new iteration estimates and pacing messages from a local server log.") { model.chooseRenderLog() }
                 if !model.renderLog.path.isEmpty {

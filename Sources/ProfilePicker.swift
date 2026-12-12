@@ -10,7 +10,7 @@ extension Mode: GuidedChoice {
         switch self {
         case .auto: return "Start here. Active apps share idle capacity. A single cooperating app gets its full budget up to its maximum."
         case .adaptive: return "Set a token goal in an app’s ••• menu. With live rate data, the coordinator adjusts priorities to help it meet the goal."
-        case .off: return "Release workload limits and keep monitoring. Use Stop hold or Stop curve separately to end a fan session."
+        case .off: return "Release workload limits and keep monitoring. Use Fans → Return to macOS separately to end a fan session."
         }
     }
 }

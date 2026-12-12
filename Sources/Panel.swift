@@ -21,6 +21,8 @@ final class Controller: ObservableObject {
     @Published var history: [Int] = []
     @Published var message = ""
     @Published var cpuPage = false
+    @Published var historyExpanded = false
+    @Published var focusApp: String?
     @Published var adding = false
     @Published var includedAppsOpen = false
     @Published var catalog = false
@@ -48,6 +50,8 @@ final class Controller: ObservableObject {
     }
     @Published var mainTab = MainTab(rawValue:UserDefaults.standard.string(forKey:"mainTab") ?? "") ?? .overview {
         didSet {
+            adding = false
+            focusApp = nil
             thermalOpen = false
             includedAppsOpen = false
             catalog = false
@@ -232,18 +236,15 @@ struct AppRow: View {
         let weight = app.share(cpu)
         let cap = app.ceiling(cpu)
         let participating = cpu ? model.snap.cpuTargets[app.id] != nil : model.snap.clients.contains(app.id)
-        let limited = !cpu && (model.snap.cooling?.reduced.contains(app.id) ?? false)
-        let active = cpu ? model.snap.cpuTargets[app.id] : limited ? model.snap.targets[app.id] : (model.snap.allocations[app.id] ?? model.snap.targets[app.id])
+        let active = (cpu ? model.snap.cpuTargets : model.snap.targets)[app.id]
         VStack(spacing:5) {
             HStack(spacing:8) {
                 RoundedRectangle(cornerRadius:3).fill(color).frame(width:10,height:10)
                 Text(app.name).font(.system(size:14,weight:.semibold)).lineLimit(1)
                 Spacer()
-                if let target = active {
-                    Text((!cpu && app.protect == true && !limited ? "Reserved " : participating ? "Target " : "Demand ") + "\(target)%")
-                        .font(.system(size:11,weight:.medium)).foregroundColor(participating ? mint : muted)
-                        .help(limited ? "Thermal pacing is reducing this target." : !cpu && app.protect == true ? "Reserved GPU share. Only explicit limits apply." : participating ? "Reported target for the cooperating client" : "Observed activity can make other apps yield. This app has no connected pacing client.")
-                }
+                Text(model.budgetLabel(app,cpu:cpu))
+                    .font(.system(size:12,weight:.semibold)).foregroundColor(participating ? mint : muted)
+                    .help("The current target can change as jobs start or finish. A reservation signals demand to other workers.")
                 Menu {
                     Button("Copy app ID  ·  " + app.id) {
                         NSPasteboard.general.clearContents()
@@ -300,6 +301,7 @@ struct AppRow: View {
                     .help("Copy the workload ID or configure this resource. CPU launch commands are for single-process batch jobs only.")
             }
             HStack(spacing:12) {
+                Text("Saved priority").font(.callout).foregroundColor(muted)
                 Slider(value:Binding(get:{ Double(weight) },set:{ value in
                     model.update { $0.set(app.id,Int(value.rounded()),cpu:cpu,baseline:model.base?.map(\.id) == model.policy.apps.map(\.id) ? model.base : nil) }
                 }),in:1...Double(101-model.policy.apps.count),onEditingChanged:{ editing in
@@ -317,41 +319,54 @@ struct AppRow: View {
                 Text(model.connection(app,cpu:cpu)).lineLimit(1).font(.caption).foregroundColor(muted)
                     .help("A connected worker holds an activity lease. Pause measured means the worker reported a completed wait in the last two seconds.")
                 Spacer()
-                Button(cap == 100 ? "Set max…" : "Max \(cap)%") { model.editMax(app,cpu:cpu) }
+                Button(cap == 100 ? (participating ? "Set max…" : "Set future max…") : "Max \(cap)%") { model.editMax(app,cpu:cpu) }
                     .buttonStyle(.plain).font(.system(size:11,weight:.medium)).foregroundColor(cap == 100 ? mint : .orange)
-                    .fixedSize().help("Set or clear a maximum for this resource, even when the app runs alone.")
-                if !cpu && (app.goal != nil || model.snap.rates[app.id] != nil) {
-                    let speed = model.snap.rates[app.id].map { String(format:"%.1f",$0) } ?? "—"
-                    let goal = app.goal.map { " / " + String($0) } ?? ""
-                    Text(speed + goal + " tok/s").font(.system(size:11,design:.rounded)).monospacedDigit()
-                        .foregroundColor(app.goal == nil || model.policy.mode == .adaptive ? mint : muted)
-                        .help("Current tokens per second and optional goal. Use the row menu to set a goal, then select Adaptive. A dash means no fresh measurement.")
-                } else if !cpu && app.source == .client && app.id != "comfyui" {
-                    Text(app.id).font(.system(size:10,design:.monospaced)).foregroundColor(muted)
-                        .help("Use this ID in the worker adapter. Open the row menu to copy it.")
-                }
+                    .fixedSize().help("A maximum applies when the app has a connected worker, including when it runs alone.")
             }
             if active != nil {
-                Text(model.snap.reason(app,policy:model.policy,cpu:cpu)).font(.caption2)
+                Text(model.explanation(app,cpu:cpu)).font(.callout)
                     .foregroundColor(muted).frame(maxWidth:.infinity,alignment:.leading)
             }
-            if !participating {
-                Button("Adapter setup…") {
-                    if let file = Bundle.main.url(forResource:"Guide",withExtension:"txt") { NSWorkspace.shared.open(file) }
-                }.buttonStyle(.link).font(.caption2).frame(maxWidth:.infinity,alignment:.leading)
+            if !cpu, let goal = app.goal {
+                Button("Goal \(goal) tok/s · \(model.policy.mode == .adaptive ? "Adaptive" : "Inactive")") {
+                    model.editNumber(app,port:false)
+                }.buttonStyle(.link).font(.caption)
             }
-        }.padding(.vertical,10)
+            if !participating && (cpu || (model.snap.status[app.id] != "Adapter ready" && model.snap.status[app.id] != "Closed · watching for launch")) {
+                DisclosureGroup(active == nil ? "How to connect" : "How to apply limits") {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(setup(cpu)).fixedSize(horizontal:false,vertical:true)
+                        HStack {
+                            if !cpu && app.id == "omlx" && app.source != .generation {
+                                Button("Observe oMLX…") { model.toggleObservation(app) }
+                            }
+                            Button("Open setup guide") {
+                                if let file = Bundle.main.url(forResource:"Guide",withExtension:"txt") { NSWorkspace.shared.open(file) }
+                            }
+                        }
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                }.font(.callout).tint(mint)
+            }
+        }.surface()
+    }
+
+    func setup(_ cpu:Bool) -> String {
+        if cpu { return "For a single-process batch job, use ••• → Copy CPU launch command. Paste it in Terminal and append your command. Desktop apps need a CPU adapter." }
+        if app.id == "comfyui" { return "Enable the ComfyUI pacing plugin. Start a render to check the connection. The progress log only provides measurements." }
+        if app.id == "omlx" { return "Observation lets other jobs yield during generation. To limit oMLX itself, use its native adapter." }
+        if app.includedBundle != nil { return "Launch detection watches this app. Its developer must connect the CPU or GPU adapter to apply limits." }
+        return "Connect a pacing adapter using the ID \(app.id). Use ••• to copy it. A launch or server signal alone only requests priority."
+
     }
 }
 
 struct Panel: View {
     @ObservedObject var model: Controller
     var about: String {
-        if model.cpuPage && model.policy.mode != .off { return "Busy CPU workers share time. Max also applies when alone." }
         switch model.policy.mode {
-        case .adaptive: return "Adjust shares toward token goals when live rates are available."
-        case .auto: return "Idle shares go to active apps in proportion to priority."
-        case .off: return "Pacing is off. All connected apps can run at full speed."
+        case .adaptive: return "GPU priorities adjust to optional token goals. CPU uses the saved split."
+        case .auto: return "Busy apps split time by priority. A job running alone gets full speed unless capped or limited by heat."
+        case .off: return "Priorities and limits are paused. Fan controls stay active."
         }
     }
     var body: some View {
@@ -369,72 +384,84 @@ struct Panel: View {
                     .help("Return to the previous page. An active fan session continues.")
                     Text(model.settingsOpen ? "Settings" : model.thermalOpen ? "Thermals" : "Include Apps").font(.system(size:18,weight:.semibold))
                 } else {
-                    Image(systemName:"cpu").font(.system(size:19,weight:.medium)).foregroundColor(mint)
+                    Image(systemName:"waveform.path.ecg").font(.system(size:18,weight:.bold)).foregroundColor(mint)
                     Text("Hot Load").font(.system(size:17,weight:.semibold))
+                    if model.mainTab == .overview {
+                        Text(model.policy.mode == .auto ? "Automatic" : model.policy.mode.rawValue)
+                            .font(.callout).foregroundColor(muted)
+                    }
                 }
                 Spacer()
                 if !model.settingsOpen {
                     Button { model.settingsOpen = true } label: {
                         Image(systemName:"gearshape").font(.system(size:15)).frame(width:26,height:26)
-                    }.buttonStyle(.plain).accessibilityLabel("Settings and presets")
-                        .help("Choose menu bar readings and animation, apply a priority preset or open the integration guide.")
+                    }.buttonStyle(.plain).accessibilityLabel("Settings")
+                        .help("Choose menu bar readings and animation, connect a progress log or open the integration guide.")
                 }
             }.padding(.bottom,16)
             if !model.settingsOpen {
-                Picker("Page",selection:$model.mainTab) {
-                    ForEach(MainTab.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().padding(.bottom,14)
+                HStack(spacing:4) {
+                    ForEach(MainTab.allCases,id:\.self) { tab in
+                        let selected = model.mainTab == tab
+                        Button { model.mainTab = tab } label: {
+                            Label(tab.rawValue,systemImage:tab == .overview ? "chart.bar.fill" : tab == .fans ? "fanblades" : "slider.horizontal.3")
+                                .font(.system(size:13,weight:.semibold))
+                                .frame(maxWidth:.infinity,minHeight:33)
+                                .foregroundColor(selected ? mint : muted)
+                                .background(selected ? mint.opacity(0.14) : Color.clear,in:RoundedRectangle(cornerRadius:8))
+                                .contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }.padding(3).background(.white.opacity(0.045),in:RoundedRectangle(cornerRadius:10)).padding(.bottom,14)
             }
             if model.settingsOpen {
                 SettingsPanel(model:model)
             } else if model.mainTab == .fans || model.thermalOpen {
                 ThermalPanel(model:model,boost:model.boost)
             } else if model.mainTab == .overview {
-                ScrollView { OverviewPanel(model:model) }.frame(height:min(510, CGFloat(290 + model.policy.apps.count*35 + (model.measurements.isEmpty ? 0 : 140))))
+                ScrollView { OverviewPanel(model:model) }.frame(height:480)
             } else if model.includedAppsOpen {
                 IncludedAppsPanel(model:model)
             } else if model.catalog {
                 CatalogPanel(model:model)
             } else {
-            HStack(spacing:14) {
-                VStack(alignment:.leading,spacing:2) {
-                    Text(model.cpuPage ? "CPU LOAD" : "GPU LOAD").font(.system(size:10,weight:.bold)).tracking(1.1).foregroundColor(muted)
-                    Text((model.cpuPage ? model.cpuHistory.last : model.snap.load).map { "\($0)%" } ?? "—").font(.system(size:31,weight:.semibold,design:.rounded)).monospacedDigit()
-                }.frame(width:97,alignment:.leading)
-                    .help("Overall utilization across all apps for the selected resource.")
-                Sparkline(values:model.cpuPage ? model.cpuHistory : model.history).frame(height:38).padding(.trailing,4).accessibilityLabel("Last minute of system load")
-                    .help("The last minute of activity across the entire Mac. This graph includes apps outside the coordinator.")
-            }.padding(14).background(RoundedRectangle(cornerRadius:13).fill(.white.opacity(0.055)))
-            ThermalBar(model:model,boost:model.boost)
-            ProfilePicker(label:"Scheduling mode",selection:Binding(get:{ model.policy.mode },set:{ mode in
-                model.update { $0.mode = mode }
-            })).padding(.top,14)
-            Text(about).font(.system(size:12)).foregroundColor(muted).frame(maxWidth:.infinity,alignment:.leading).padding(.top,7)
             HStack {
-                Picker("Priority",selection:$model.cpuPage) {
+                Text("Sharing mode").font(.headline)
+                Spacer()
+                Picker("Sharing mode",selection:Binding(get:{model.policy.mode},set:{ mode in model.update { $0.mode = mode } })) {
+                    Text("Automatic").tag(Mode.auto)
+                    Text("Adaptive").tag(Mode.adaptive)
+                    Text("Off").tag(Mode.off)
+                }.labelsHidden().frame(width:138).help(model.policy.mode.instruction)
+            }
+            Text(about).font(.callout).foregroundColor(muted).frame(maxWidth:.infinity,alignment:.leading)
+                .fixedSize(horizontal:false,vertical:true).padding(.vertical,8)
+            Divider()
+            HStack {
+                Picker("Resource",selection:$model.cpuPage) {
                     Text("GPU").tag(false)
                     Text("CPU").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:155)
-                    .help("Adjust CPU and GPU separately. Each group totals 100%.")
+                }.labelsHidden().pickerStyle(.segmented).frame(width:142)
                 Spacer()
-                Text("\(model.policy.apps.map { $0.share(model.cpuPage) }.reduce(0,+))% total").font(.system(size:12,weight:.medium)).foregroundColor(mint)
-            }.padding(.top,20)
-            GeometryReader { geo in
-                HStack(spacing:0) {
-                    ForEach(Array(model.policy.apps.enumerated()),id:\.element.id) { i,app in
-                        palette[i].frame(width:geo.size.width * CGFloat(app.share(model.cpuPage))/100)
+                Menu("Presets") {
+                    Button("Split equally") { model.update { $0.balance(cpu:model.cpuPage) } }
+                    ForEach(model.policy.apps) { app in
+                        Button("Favor \(app.name) · 75%") { model.update { $0.set(app.id,75,cpu:model.cpuPage) } }
                     }
-                }.clipShape(Capsule())
-            }.frame(height:7).padding(.top,7).padding(.bottom,5)
-                .help("Colors match the apps below. Drag a slider to redistribute priority.")
-            ScrollView {
-                VStack(spacing:0) {
-                    ForEach(Array(model.policy.apps.enumerated()),id:\.element.id) { i,item in
-                        AppRow(model:model,app:item,color:palette[i])
-                        Divider()
-                    }
-                }.padding(.trailing,4)
-            }.frame(height:model.adding ? 175 : min(285,CGFloat(model.policy.apps.count)*91))
+                }.fixedSize()
+            }.padding(.vertical,10)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing:10) {
+                        ForEach(Array(model.policy.apps.enumerated()),id:\.element.id) { i,item in
+                            AppRow(model:model,app:item,color:palette[i]).id(item.id)
+                        }
+                    }.padding(.horizontal,2)
+                }.frame(height:model.adding ? 200 : 308)
+                .onAppear {
+                    if let id = model.focusApp { proxy.scrollTo(id,anchor:.top) }
+                }
+            }
             if model.adding {
                 VStack(spacing:8) {
                     HStack {
@@ -468,31 +495,24 @@ struct Panel: View {
                 }.padding(.top,10)
             } else {
                 HStack {
-                    Button { model.name = ""; model.bundleID = nil; model.source = .client; model.adding = true } label: {
-                        Label("Add app",systemImage:"plus.circle").font(.system(size:13,weight:.medium))
-                    }.buttonStyle(.plain).foregroundColor(mint).disabled(model.policy.apps.count >= 12)
-                    .help("Choose a Mac app or name a script. You can add up to twelve workloads.")
-                    Button {
-                        model.message = ""
-                        model.includedAppsOpen = true
-                    } label: {
-                        Label("Include Apps",systemImage:"macwindow").font(.system(size:13,weight:.medium))
-                    }.buttonStyle(.plain).foregroundColor(mint)
-                        .help("Choose desktop apps to watch when opened from the Dock or Finder.")
+                    Menu {
+                        Button("Local AI server…") { model.showCatalog(true) }
+                        Button("Watch installed Mac apps…") { model.includedAppsOpen = true }
+                        Button("Script, adapter or app trigger…") {
+                            model.name = ""
+                            model.bundleID = nil
+                            model.source = .client
+                            model.adding = true
+                        }.disabled(model.policy.apps.count >= 12)
+                    } label: { Label("Add workload",systemImage:"plus") }.fixedSize()
                     Spacer()
-                    Button { model.showCatalog(true) } label: {
-                        Label("Engines",systemImage:"square.grid.2x2").font(.system(size:13,weight:.medium))
-                    }.buttonStyle(.plain).foregroundColor(mint)
-                    .help("Start here for a local model server. Choose an engine and check its port before adding it.")
-                    Spacer()
-                    Button("Equalize") { model.update { $0.balance(cpu:model.cpuPage) } }.buttonStyle(.plain).foregroundColor(muted)
-                    .help("Split priority evenly across all listed apps. This replaces your current percentages.")
-                }.padding(.top,13)
+                    Button("Thermal limits") { model.thermalOpen = true }.buttonStyle(.plain).foregroundColor(mint)
+                        .help("Reduce GPU work in response to temperature or macOS thermal pressure.")
+                }.padding(.top,12)
             }
             if !model.message.isEmpty { Text(model.message).font(.caption).foregroundColor(.orange).padding(.top,6) }
-            Text(model.cpuPage ? "Use ••• → Copy CPU launch command for a batch tool, or connect a CPU adapter." : "Targets guide connected apps. Observed apps only signal demand.")
-                .font(.system(size:11)).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
-                .frame(maxWidth:.infinity,alignment:.leading).padding(.top,13)
+            Text("Priorities save automatically and total 100%. A maximum also applies when the app runs alone.")
+                .font(.callout).foregroundColor(muted).fixedSize(horizontal:false,vertical:true).padding(.top,10)
             }
         }.padding(19).frame(width:432).background(Color(red:0.085,green:0.098,blue:0.13))
             .foregroundColor(.white).preferredColorScheme(.dark)
