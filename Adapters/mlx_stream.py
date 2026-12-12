@@ -3,7 +3,7 @@ import time
 from gpucoord import Client, ROOT
 
 
-def paced_stream(*args, app_id="mlx-lm", root=ROOT, **kwargs):
+def paced_stream(*args, app_id="mlx-lm", root=ROOT, rate_context=None, **kwargs):
     from mlx_lm import stream_generate
     from mlx import core as mx
     stream = stream_generate(*args, **kwargs)
@@ -28,7 +28,7 @@ def paced_stream(*args, app_id="mlx-lm", root=ROOT, **kwargs):
                 elapsed = time.monotonic() - last
                 if elapsed >= 0.5:
                     n = result.generation_tokens
-                    client.report((n-count)/elapsed)
+                    client.report((n-count)/elapsed, context=rate_context if count else None)
                     last, count = time.monotonic(), n
                 yield result
         finally:

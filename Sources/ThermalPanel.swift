@@ -191,7 +191,7 @@ struct ThermalPanel: View {
                     }
                 }
             }
-            ThermalReadings(hw:hw,pressure:status.pressure)
+            if fanPage != false { ThermalReadings(hw:hw,pressure:status.pressure) }
             if isFans {
                 #if ENABLE_FAN_BOOST
                 fans

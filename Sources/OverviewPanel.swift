@@ -24,7 +24,8 @@ extension Controller {
         if !cpu && !snap.clients.contains(app.id) {
             return "Watching only. Other apps can yield to this one."
         }
-        return snap.reason(app,policy:policy,cpu:cpu)
+        let effective = automation.current.map { $0.preset.apply(to:policy,favorite:$0.favorite,saved:$0.saved) } ?? policy
+        return snap.reason(effective.apps.first(where:{ $0.id == app.id }) ?? app,policy:effective,cpu:cpu)
     }
 }
 
@@ -122,7 +123,7 @@ struct OverviewPanel: View {
                 }.monospacedDigit().contentShape(Rectangle())
             }.buttonStyle(.plain).help("Average GPU temperature and measured fan speeds. Click to manage cooling.")
             Divider()
-            SessionPanel(model:model)
+            SessionPanel(model:model,summary:desktop)
         }.font(.system(size:13)).padding(.horizontal,2)
     }
 

@@ -74,7 +74,7 @@ struct AutomationPanel:View {
                 Button("Add rule") {
                     var saved = rule
                     saved.id = UUID()
-                    saved.saved = rule.preset == .custom ? model.policy : nil
+                    saved.saved = rule.preset == .custom ? Checks.profile(model.policy) : nil
                     model.saveRules(model.automation.rules + [saved])
                 }.disabled(invalid).buttonStyle(.borderedProminent)
             }.surface()

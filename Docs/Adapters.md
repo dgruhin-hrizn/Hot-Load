@@ -69,3 +69,15 @@ For native oMLX, [the optional launcher](../Adapters/run_omlx.py) wraps the Engi
 For [Splash](https://github.com/incoai/splash), use a clean, separate 1.7.5 or 1.8.0 source checkout. Run `python3 Adapters/prepare_splash.py /path/to/checkout`, inspect the changes and build per upstream instructions. Enable the gated runtime with `GPU_COORDINATOR_SPLASH=1`. The C++20 gate checks completion timing and schedules a deferred wake rather than blocking completion handling. The native and Splash hooks use the shared `omlx` ID. These adapters are version-specific. Do not edit a signed app bundle.
 
 The release tests use synthetic fixtures for oMLX, Splash, LM Studio and vLLM. Tests of the relay cover local streaming and a standalone Ollama server. Compatibility of individual third-party UI clients depends on the routes they call.
+
+## Hot Load 1.0 dashboard
+
+Choose Dashboard → Applications. Add the engine and test it during work. Manage lets you correct a port, copy the relay command or remove a registration without uninstalling the engine. A relay only announces demand. Check for a measured pause to verify actual cooperation.
+
+With Adaptive selected, Automation can learn a relative goal from eight stable solo readings within fifteen minutes. Pass a consistent nonsecret engine, model, configuration and generation phase identifier as rate_context to paced_stream or context to Client.report. The Python client hashes this value. Use distinct identifiers for different runs that should not be compared. Untagged metrics remain visible. Explicit targets take precedence.
+
+Run the bundled command with Python 3.9 or newer. Use -B to keep the signed bundle untouched.
+
+    python3 -B "/Applications/Hot Load.app/Contents/Resources/Adapters/hotload.py" status
+
+For a stdio MCP host, use the same executable and arguments with mcp instead of status. This exposes workload IDs and performance measurements. Add --allow-requests only for trusted hosts. A request signals one configured GPU workload for 1–60 seconds. A replacement request, timeout or host disconnect releases it. It cannot execute commands or write preferences.

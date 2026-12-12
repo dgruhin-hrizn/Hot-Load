@@ -42,7 +42,18 @@ struct Dashboard:View {
             Divider()
             ScrollView {
                 VStack(alignment:.leading,spacing:18) {
-                    Text(model.dashboardPage.rawValue).font(.system(size:27,weight:.bold))
+                    HStack {
+                        Text(model.dashboardPage.rawValue).font(.system(size:27,weight:.bold))
+                        Spacer()
+                        if let rule = model.automation.current {
+                            Button("Active rule · " + rule.preset.rawValue) { model.dashboardPage = .automation }
+                        }
+                        Picker("Saved mode",selection:Binding(get:{ model.policy.mode },set:{ mode in model.update { $0.mode = mode } })) {
+                            Text("Automatic").tag(Mode.auto)
+                            Text("Adaptive").tag(Mode.adaptive)
+                            Text("Off").tag(Mode.off)
+                        }.fixedSize().help("Off suspends sharing, limits and automatic rules. Fan control remains independent.")
+                    }
                     if !model.message.isEmpty { Text(model.message).foregroundColor(.orange) }
                     switch model.dashboardPage {
                     case .overview:
@@ -73,6 +84,7 @@ struct Dashboard:View {
                             }
                         }
                     case .diagnostics:
+                        Utilities(model:model)
                         Connections(model:model)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(26)

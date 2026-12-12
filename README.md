@@ -20,6 +20,25 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
+## 1.0.0 dashboard
+
+Open **Dashboard** from the menu bar. Start in **Applications**, add an engine and use **Test** while it is working. A reservation indicates demand. A measured pause confirms a worker actually yielded. For interactive inference alongside rendering, try **Keep at full speed** on inference and begin with equal GPU priorities. This leaves the renderer free when inference is idle unless a cap or safety rule applies.
+
+![Dashboard overview with illustrative workload data](Docs/dashboard.png)
+
+| Page | First thing to try |
+| --- | --- |
+| Overview | See why a worker is limited. Use View charts to inspect performance. |
+| Applications | Switch between CPU and GPU. Set weights, caps and protection. Use Manage to change a port or remove an entry. |
+| Performance | Compare counts and averages alone and alongside other work. Keep model, engine and phase consistent. Watch memory pressure, resident bytes and swap. Optional memory limits start after five seconds of sustained pressure. |
+| Automation | Apply a profile now or add a temporary rule. The first match wins. Off suspends rules. Adaptive can learn from stable tagged samples. |
+| Cooling | Check fan ownership and thermal limits. In Fan Boost, enter a supported RPM and apply. Return to macOS ends the hold. |
+| Diagnostics | Test connections, run the isolated scheduler benchmark, manage login and optional release checks, transfer priorities or save a counts-only report. |
+
+[Automation preview](Docs/automation.png) · [Fan Boost dashboard](Docs/dashboard-fans.png) · [Benchmarks and integration coverage](Docs/Compatibility.md) · [CLI and MCP](Docs/Adapters.md#hot-load-10-dashboard) · [Adapter protocol](Docs/Protocol.md)
+
+The 1.0.0 build and Homebrew cask are staged locally. The public links below refer to the previous release. Use the [0.7.0 verification guide](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.7.0/Docs/Verification.md) for those files.
+
 ## Choose one download
 
 | [Release 0.7.0](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.7.0) | What it includes |

@@ -147,6 +147,8 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         runLoop { [weak self] in self?.controller.refresh() }
+        Updates.shared.check()
+        Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { _ in Task { @MainActor in Updates.shared.check() } }
         if args.contains("--dashboard") { showDashboard() }
     }
     private func renderMenuBar() {
@@ -155,8 +157,12 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func capture() {
-        let view = host.view
-        let size = view.fittingSize
+        let page = DashboardPage.allCases.first { args.contains("--dashboard-" + $0.rawValue.lowercased()) }
+        controller.dashboardPage = page ?? .overview
+        if page == .performance { controller.memorySamples = [MemoryReading()] }
+        let card = NSHostingView(rootView:Dashboard(model:controller))
+        let view:NSView = page == nil ? host.view : card
+        let size = page == nil ? view.fittingSize : NSSize(width:1150,height:745)
         let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
         window.contentView = view
         window.appearance = NSAppearance(named:.darkAqua)
@@ -205,9 +211,12 @@ if headless {
         engine.offline = args.contains("--test-directory")
         engine.lab = args.contains("--lab")
         var p = try store.policy()
+        var automation = Automation()
+        if args.count == 1 { automation.rules = store.read("rules.json",[Rule].self) ?? [] }
+        var snapshot = Snapshot()
         runLoop {
             if let next = try? store.policy() { p = next }
-            do { _ = try engine.tick(p) } catch { fputs("Snapshot failed\n",stderr) }
+            do { snapshot = try engine.tick(automation.resolve(p,snapshot:snapshot,now:Date())) } catch { fputs("Snapshot failed\n",stderr) }
         }
         RunLoop.main.run()
     } catch { fputs("\(error.localizedDescription)\n",stderr); exit(1) }

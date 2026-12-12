@@ -1,8 +1,8 @@
 # Privacy and permissions
 
-Hot Load 0.4.2 · December 11, 2026
+Hot Load 1.0.0 · December 12, 2026
 
-**No account, analytics, ads, crash uploader, cloud backend or automatic updater.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration or explicitly check the engine library. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
+**No account, analytics, ads, crash uploader, cloud backend or automatic updater.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
 ## What crosses a boundary
 
@@ -39,3 +39,11 @@ Neither edition requires Accessibility, Screen Recording or Full Disk Access. Th
 macOS can contact Apple to validate a downloaded app’s signature and notarization. The project uses GitHub for source, releases and support. Visiting GitHub or posting information there is subject to [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Public issues are public. Share only invented examples and redacted numbers. [Report security or privacy problems privately](https://github.com/dgruhin-hrizn/Hot-Load/security/advisories/new).
 
 Hot Load 0.6 can read a selected local ComfyUI server log for progress and pacing measurements. It starts at the end of the file and retains numeric samples in memory for up to fifteen minutes. Settings stores the file path on this Mac. Disconnecting the log stops further reads.
+
+## Dashboard and optional agent tools
+
+Memory history and the resident sizes of watched app processes stay in memory. The engine library checks common application and CLI paths locally. Automation saves rules in rules.json beside the policy. Tagged Python rates include a truncated hash of the supplied context. Avoid secrets in that context. A hash can be matched to known inputs.
+
+Daily update checks are off by default. Checking now or opting in sends an HTTPS request to api.github.com for the latest release tag. GitHub sees your IP address and normal HTTP metadata. No workload data is attached. Installation remains manual.
+
+The report exports counts and mode. Priority exports also include workload IDs and scheduling preferences. Inspect files before sharing. The optional stdio agent exposes IDs, budgets and measurements to its host, which may forward them to a model provider. Only enable requests with a trusted host. Requests can change other jobs’ budgets for up to a minute per call and can be renewed.

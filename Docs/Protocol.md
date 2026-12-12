@@ -100,3 +100,11 @@ A worker can atomically replace a private file alongside its lease with two ASCI
 | `rate-` | Current tokens per second. |
 
 The Python, Swift and C++ batch clients report measured waits at most twice a second. A renderer can call Python `client.report_step(seconds)`, Swift `report(stepSeconds:)` or C++ `reportStep(seconds)` at the end of a step. Legacy clients can participate without emitting these measurements.
+
+## Stable v1 compatibility contract
+
+Clients must tolerate unknown snapshot fields. Required inputs for a GPU client are version, timestamp and targets. CPU clients use cpuTargets instead of targets. A missing value means no restriction. Workload identity is local to the account. Do not assume one client’s target guarantees a physical share or that the sum of final targets is 100.
+
+A rate may optionally end with a third field of 32 hex characters identifying a comparable context. Untagged two-field samples work without learned goals. Python uses the first 32 hex digits of SHA-256 over the context string. Never reuse a context across unrelated measurements. A new tag starts a separate history. Reference windows are in memory. The optional references and memoryLimited snapshot fields describe learned solo rates and IDs limited by pressure.
+
+For adapter contributions, add metadata to Registry/engines.json and a test for active work, idle release and a missing coordinator. Include expiry and cancellation tests for cooperation. Run ./test.sh with the Rust toolchain installed. See [coverage](Compatibility.md) for the distinction between real engine runs and fixture coverage.

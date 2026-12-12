@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 · December 12, 2026
+
+- Added local status and opt-in MCP demand, priority transfer, login support, diagnostic reports, update checks, scheduler benchmark and Standard cask.
+- Documented protocol v1, tested real engines separately from simulated integrations and added reproducible server relay checks.
+
+### Development milestones
+
+- 0.12 added profiles, first-match automation and context-specific adaptive goals.
+- 0.11 added memory and swap history, optional pressure limits and solo versus concurrent measurements.
+- 0.10 introduced a resizable six-page dashboard.
+- 0.9 added discovery, connection checks, relay setup and repair controls.
+- 0.8 compacted the menu bar and refined pacing feedback.
+
 ## 0.7.0 · December 12, 2026
 
 - Overview now leads with current sharing decisions, connection checks when idle, and a shortcut to the relevant workload. Latest measurements open into 15-minute charts.

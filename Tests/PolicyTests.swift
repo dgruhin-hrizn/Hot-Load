@@ -2,6 +2,16 @@ import Foundation
 
 @main struct Tests {
     static func main() {
+        print(try! Checks.benchmark())
+        precondition(Checks.newer("v1.10.0",than:"1.9.0"))
+        precondition(!Checks.newer("v1.0.1-rc",than:"1.0.0"))
+        var original = Policy()
+        original.apps[0].port = 1234
+        original.apps[0].name = "Hidden"
+        let profile = try! JSONEncoder().encode(Checks.profile(original))
+        precondition(!String(decoding:profile,as:UTF8.self).contains("Hidden"))
+        precondition(try! Checks.restore(profile,to:original) == original)
+        precondition((try? Checks.restore(Data(),to:original)) == nil)
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:path) }
         try! Data("Ignore old logs\n".utf8).write(to:path)

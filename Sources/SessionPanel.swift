@@ -92,7 +92,8 @@ extension Controller {
 struct SessionPanel: View {
     @ObservedObject var model:Controller
     var desktop = false
-    private var expanded: Bool { desktop || model.historyExpanded }
+    var summary = false
+    private var expanded: Bool { desktop || (!summary && model.historyExpanded) }
     private func average(_ points:[SessionPoint]) -> String {
         guard !points.isEmpty else { return "—" }
         let mean = points.reduce(0.0) { $0 + $1.value } / Double(points.count)
@@ -104,7 +105,9 @@ struct SessionPanel: View {
                 Text(expanded ? "Performance · 15 min" : "Latest measurements").font(.headline)
                 Spacer()
                 if !desktop && !model.measurements.isEmpty {
-                    Button(expanded ? "Show latest" : "View charts") { model.historyExpanded.toggle() }
+                    Button(expanded ? "Show latest" : "View charts") {
+                        if summary { model.dashboardPage = .performance } else { model.historyExpanded.toggle() }
+                    }
                         .buttonStyle(.plain).foregroundColor(mint)
                 }
             }

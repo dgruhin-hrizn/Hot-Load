@@ -243,3 +243,35 @@ class Integration(unittest.TestCase):
                     self.fixture.release.set()
                     response.read()
                 self.wait(lambda s:not s["targets"])
+
+    def test_agent(self):
+        self.start()
+        for allow in (False, True):
+            code = "from pathlib import Path; import hotload,sys; hotload.serve(bool(int(sys.argv[1])),Path(sys.argv[2]))"
+            with subprocess.Popen([sys.executable,"-B","-c",code,str(int(allow)),self.root],
+                                  cwd=PROJECT/"Adapters",stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as proc:
+                try:
+                    def call(method,**params):
+                        proc.stdin.write(json.dumps(dict(jsonrpc="2.0",id=1,method=method,params=params))+"\n")
+                        proc.stdin.flush()
+                        return json.loads(proc.stdout.readline())
+                    call("initialize", protocolVersion="2025-06-18")
+                    self.assertEqual(len(call("tools/list")["result"]["tools"]),1+int(allow))
+                    result=call("tools/call",name="status")["result"]["content"][0]["text"]
+                    self.assertIn("targets",result)
+                    self.assertNotIn("includedApps",result)
+                    for name,seconds in (("client",61),("../invalid",2),("unknown",1),("client",True)):
+                        self.assertIn("error",call("tools/call",name="request",arguments=dict(workload=name,seconds=seconds)))
+                    reply=call("tools/call",name="request",arguments=dict(workload="client",seconds=1))
+                    if allow:
+                        self.assertIn("result",reply)
+                        self.wait(lambda s:s["targets"]=={"client":100})
+                        self.wait(lambda s:not s["targets"])
+                        call("tools/call",name="request",arguments=dict(workload="client",seconds=60))
+                        self.wait(lambda s:bool(s["targets"]))
+                    else:
+                        self.assertIn("error",reply)
+                finally:
+                    proc.stdin.close()
+                    proc.wait(timeout=4)
+            self.wait(lambda s:not s["targets"])
