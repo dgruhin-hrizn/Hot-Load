@@ -1,5 +1,6 @@
 """Choose among explicitly trusted, equivalent OpenAI servers. No listener or retries."""
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import json
 import re
@@ -9,37 +10,54 @@ import sys
 
 # Keep the remote program constant. Only numeric ports and fixed actions cross the shell.
 WORKER = r'''
-import fcntl, http.client, json, os, pathlib, sys, time
+import hashlib, fcntl, http.client, json, os, pathlib, sys, time
 root = pathlib.Path.home()/"Library/Application Support/GPU Coordinator"
 action, port = sys.argv[1], int(sys.argv[2])
-try:
-    state = json.loads((root/"state.json").read_bytes())
-    if state["version"] != 1 or not 0 <= time.time()-state["timestamp"] <= 2:
-        raise ValueError()
-    data = dict(gpu=state.get("load"), jobs=len(state["targets"]), cpuJobs=len(state["cpuTargets"]),
-                limited=bool(state.get("memoryLimited")) or (state.get("cooling") or {}).get("scale",100)<100)
-except (OSError, ValueError, KeyError, TypeError):
-    if action == "status":
-        print('{"offline":true}')
-    sys.exit(0 if action == "status" else 2)
-if action == "status":
+def capacity():
+    try:
+        state = json.loads((root/"state.json").read_bytes())
+        if state["version"] != 1 or not 0 <= time.time()-state["timestamp"] <= 2:
+            raise ValueError()
+        return dict(gpu=state.get("load"), jobs=len(state["targets"]), cpuJobs=len(state["cpuTargets"]),
+                    limited=bool(state.get("memoryLimited")) or (state.get("cooling") or {}).get("scale",100)<100)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {"offline":True}
+
+def supports(digest):
+    conn=http.client.HTTPConnection("127.0.0.1",port,timeout=4)
+    try:
+        conn.request("GET","/v1/models")
+        resp=conn.getresponse()
+        body=resp.read(1048577)
+        if resp.status!=200 or len(body)>1048576:
+            return False
+        for model in json.loads(body)["data"]:
+            name=model.get("id") if isinstance(model,dict) else None
+            if isinstance(name,str) and hashlib.sha256(name.encode()).digest()==digest:
+                return True
+        return False
+    finally:
+        conn.close()
+
+data=capacity()
+if action=="status":
     print(json.dumps(data))
     sys.exit(0)
-if data["limited"]:
+if data.get("limited",True) or type(data.get("gpu")) is not int:
     sys.exit(2)
+if action=="probe":
+    if not supports(sys.stdin.buffer.read(33)):
+        sys.exit(2)
+    print(json.dumps(capacity()))
+    sys.exit(0)
 body=sys.stdin.buffer.read(2097153)
 if len(body)>2097152:
     sys.exit(2)
 req=json.loads(body)
 if not isinstance(req.get("model"),str) or not req["model"] or req.get("stream"):
     sys.exit(2)
-# Require the exact requested model before forwarding a prompt.
-conn=http.client.HTTPConnection("127.0.0.1",port,timeout=8)
-conn.request("GET","/v1/models")
-resp=conn.getresponse()
-if resp.status!=200 or req["model"] not in [m["id"] for m in json.loads(resp.read(1048576))["data"]]:
+if not supports(hashlib.sha256(req["model"].encode()).digest()) or capacity().get("limited",True):
     sys.exit(2)
-conn.close()
 fd=os.open(root/"request-fleet.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
 fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB)
 conn=http.client.HTTPConnection("127.0.0.1",port,timeout=180)
@@ -63,14 +81,15 @@ def endpoint(value):
     return host, int(port or 0)
 
 
-def invoke(host, port=0, body=None):
-    cmd = ["/usr/bin/python3","-I","-B","-S","-c",WORKER,"status" if body is None else "chat",str(port)]
+def invoke(host, port=0, body=None, *, probe=None):
+    action = "probe" if probe is not None else ("status" if body is None else "chat")
+    cmd = ["/usr/bin/python3","-I","-B","-S","-c",WORKER,action,str(port)]
     if host != "local":
         cmd = ["/usr/bin/ssh","-T","-a","-x","-oBatchMode=yes","-oStrictHostKeyChecking=yes",
                "-oConnectTimeout=4","-oClearAllForwardings=yes","-oPermitLocalCommand=no",
                "-oControlMaster=no","-oControlPath=none",host,shlex.join(cmd)]
     try:
-        raw = subprocess.run(cmd,input=body or b"",capture_output=True,check=True,
+        raw = subprocess.run(cmd,input=probe or body or b"",capture_output=True,check=True,
                              timeout=8 if body is None else 200).stdout
         return json.loads(raw)
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -98,29 +117,33 @@ def main():
         pool=[endpoint(h) for h in args.hosts]
     except ValueError as e:
         cli.error(str(e))
+    body = digest = None
+    if args.action=="chat":
+        if not all(port for host,port in pool):
+            cli.error("Use host:port for every trusted endpoint")
+        body=sys.stdin.buffer.read(2097153)
+        if len(body)>2097152:
+            cli.error("Input too large")
+        try:
+            request=json.loads(body)
+            if (not isinstance(request,dict) or request.get("stream") or
+                    not isinstance(request.get("model"),str) or not request["model"]):
+                raise ValueError()
+            digest=hashlib.sha256(request["model"].encode()).digest()
+        except ValueError:
+            cli.error("Supply non-streaming chat JSON with an exact model name")
     with ThreadPoolExecutor(8) as executor:
-        rows=list(executor.map(lambda pair:invoke(pair[0]),pool))
+        rows=list(executor.map(lambda pair:invoke(*pair,probe=digest),pool))
     if args.action=="status":
         print(json.dumps(dict(zip(args.hosts,rows))))
         return
     eligible=[(rank(row),i) for i,row in enumerate(rows) if rank(row) is not None]
     if not eligible:
-        cli.error("No fresh capacity. Nothing submitted.")
+        cli.error("No compatible server with fresh capacity. Nothing submitted.")
     _,i=min(eligible)
     if args.action=="choose":
         print(args.hosts[i])
         return
-    if not all(port for host,port in pool):
-        cli.error("Use host:port for every trusted endpoint")
-    body=sys.stdin.buffer.read(2097153)
-    if len(body)>2097152:
-        cli.error("Input too large")
-    try:
-        request=json.loads(body)
-        if not isinstance(request,dict) or request.get("stream") or not request.get("model"):
-            raise ValueError()
-    except ValueError:
-        cli.error("Supply non-streaming chat JSON with an exact model name")
     result=invoke(*pool[i],body=body)
     if not isinstance(result,dict) or "choices" not in result:
         cli.error("Selected server unavailable, incompatible or request failed. No retry.")

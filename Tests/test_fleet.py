@@ -23,7 +23,7 @@ class Service(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
     def do_GET(self):
-        self.respond({"data":[{"id":"sample"}]})
+        self.respond({"data":[{"id":getattr(self.server,"model","sample")}]})
 
     def do_POST(self):
         self.server.calls += 1
@@ -47,10 +47,10 @@ class FleetTest(unittest.TestCase):
             threading.Thread(target=server.serve_forever,daemon=True).start()
             root=Path(home)/"Library/Application Support/GPU Coordinator"
             root.mkdir(parents=True)
-            def request(age,model):
+            def request(age,model,*others):
                 s=dict(version=1, timestamp=time.time()-age, load=4, targets={},cpuTargets={})
                 (root/"state.json").write_text(json.dumps(s))
-                return subprocess.run([sys.executable,"-I","-B",fleet.__file__,"chat","local:"+str(server.server_port)],
+                return subprocess.run([sys.executable,"-I","-B",fleet.__file__,"chat",*others,"local:"+str(server.server_port)],
                     input=json.dumps(dict(model=model,messages=[])).encode(),capture_output=True,
                     env=dict(os.environ,HOME=home),timeout=12)
             try:
@@ -58,5 +58,20 @@ class FleetTest(unittest.TestCase):
                 self.assertNotEqual(request(0,"wrong").returncode,0)
                 self.assertNotEqual(request(20,"sample").returncode,0)
                 self.assertEqual(server.calls,1)
+                with ThreadingHTTPServer(("127.0.0.1",0),Service) as other:
+                    other.model="different"
+                    other.calls=0
+                    threading.Thread(target=other.serve_forever,daemon=True).start()
+                    try:
+                        first="local:"+str(other.server_port)
+                        self.assertEqual(request(0,"sample",first).returncode,0)
+                        self.assertEqual(other.calls,0)
+                        self.assertEqual(server.calls,2)
+                        self.assertEqual(request(0,"different",first).returncode,0)
+                        self.assertEqual(other.calls,1)
+                        self.assertNotEqual(request(0,"unknown",first).returncode,0)
+                        self.assertEqual(other.calls+server.calls,3)
+                    finally:
+                        other.shutdown()
             finally:
                 server.shutdown()
