@@ -8,6 +8,34 @@ import UniformTypeIdentifiers
     @Published var message = ""
     @Published var available = false
     @Published var checking = false
+    private var pending:(directory:URL,version:String)?
+    #if ENABLE_FAN_BOOST
+    private let boost = true
+    #else
+    private let boost = false
+    #endif
+    func discard() {
+        if let pending { try? FileManager.default.removeItem(at:pending.directory) }
+        pending = nil
+    }
+    private var enabled:Bool {
+        UserDefaults.standard.bool(forKey:"dailyUpdates") && UserDefaults.standard.bool(forKey:"signedUpdates")
+    }
+    func finish(_ model:Controller) {
+        guard let pending else { return }
+        defer { discard() }
+        let app = Bundle.main.bundleURL
+        guard enabled, !preview, !model.boost.running, model.relays.isEmpty, model.snap.targets.isEmpty,
+              model.snap.cpuTargets.isEmpty, app.path == "/Applications/Hot Load.app",
+              let current = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String,
+              Checks.newer(pending.version,than:current) else { return }
+        do {
+            let candidate = pending.directory.appendingPathComponent("Hot Load.app")
+            try SignedUpdate.verify(app,version:current,boost:boost)
+            try SignedUpdate.verify(candidate,version:pending.version,boost:boost)
+            try SignedUpdate.exchange(app,candidate)
+        } catch { NSLog("Hot Load update deferred. Existing installation retained.") }
+    }
     func check(manual:Bool = false) {
         let defaults = UserDefaults.standard
         guard !preview, !checking, manual || (defaults.bool(forKey:"dailyUpdates") &&
@@ -24,14 +52,41 @@ import UniformTypeIdentifiers
             do {
                 let url = URL(string:"https://api.github.com/repos/dgruhin-hrizn/Hot-Load/releases/latest")!
                 let (data,response) = try await session.data(from:url)
-                struct Release:Decodable { let tag_name:String }
+                struct Asset:Decodable { let name:String; let digest:String?; let size:Int }
+                struct Release:Decodable { let tag_name:String; let assets:[Asset] }
                 guard (response as? HTTPURLResponse)?.statusCode == 200,
                       let current = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String else {
                     throw URLError(.badServerResponse)
                 }
-                let tag = try JSONDecoder().decode(Release.self,from:data).tag_name
+                let release = try JSONDecoder().decode(Release.self,from:data)
+                let tag = release.tag_name
                 available = Checks.newer(tag,than:current)
                 message = available ? "Update available · " + tag : "No newer stable release"
+                if enabled && available && Bundle.main.bundleURL.path == "/Applications/Hot Load.app" {
+                    let version = String(tag.drop(while:{$0=="v"}))
+                    let file = "Hot-Load-" + version + (boost ? "-Fan-Boost" : "") + "-macOS-arm64.zip"
+                    guard let asset = release.assets.first(where:{$0.name==file}), let digest = asset.digest,
+                          asset.size > 0, asset.size < 32000000,
+                          let address = URL(string:"https://github.com/dgruhin-hrizn/Hot-Load/releases/download/" + tag + "/" + file)
+                        else { throw UpdateError.invalid }
+                    let edition = boost
+                    let transfer = URLSession(configuration:config)
+                    defer { transfer.finishTasksAndInvalidate() }
+                    let (zip,response) = try await transfer.download(from:address)
+                    defer { try? FileManager.default.removeItem(at:zip) }
+                    guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else { throw UpdateError.invalid }
+                    let folder = try FileManager.default.url(for:.itemReplacementDirectory,in:.userDomainMask,appropriateFor:Bundle.main.bundleURL,create:true)
+                    do {
+                        _ = try await Task.detached { try SignedUpdate.extract(zip,digest:digest,directory:folder,version:version,boost:edition) }.value
+                        guard enabled else { try? FileManager.default.removeItem(at:folder); return }
+                        discard()
+                        pending = (folder,version)
+                        message = version + " verified · installs on idle quit"
+                    } catch {
+                        try? FileManager.default.removeItem(at:folder)
+                        throw error
+                    }
+                }
             } catch { message = "Couldn’t check GitHub. Try again later." }
             if defaults.bool(forKey:"dailyUpdates") { defaults.set(Date().timeIntervalSince1970,forKey:"lastUpdateCheck") }
         }
@@ -48,6 +103,7 @@ struct Utilities:View {
     @ObservedObject var model:Controller
     @ObservedObject var updates = Updates.shared
     @AppStorage("dailyUpdates") var daily = false
+    @AppStorage("signedUpdates") var signedUpdates = false
     @StateObject var control = UtilityState()
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
@@ -69,6 +125,11 @@ struct Utilities:View {
                     Link("View release",destination:URL(string:"https://github.com/dgruhin-hrizn/Hot-Load/releases/latest")!)
                 }
                 Text(updates.checking ? "Checking…" : updates.message).foregroundColor(muted)
+            }
+            if daily {
+                Toggle("Install verified updates on idle quit · direct downloads only",isOn:$signedUpdates)
+                    .help("Manual installations in Applications only. Leave off for Homebrew. Requires idle workers, no fan override and no managed relay.")
+                    .onChange(of:signedUpdates) { _,on in if on { updates.check(manual:true) } else { updates.discard() } }
             }
             HStack {
                 Button("Export priorities…") { save(false) }

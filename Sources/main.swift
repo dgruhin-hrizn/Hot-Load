@@ -175,7 +175,10 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         try? FileManager.default.removeItem(at:store.root)
         NSApp.terminate(nil)
     }
-    func applicationWillTerminate(_ notification:Notification) { controller?.boost.stop() }
+    func applicationWillTerminate(_ notification:Notification) {
+        if !preview, let controller { Updates.shared.finish(controller) }
+        controller?.boost.stop()
+    }
     func popoverDidClose(_ notification: Notification) {
         controller.scanLibrary = false
         panelOpen = false
