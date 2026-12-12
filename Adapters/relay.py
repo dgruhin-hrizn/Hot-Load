@@ -104,8 +104,19 @@ if __name__ == "__main__":
     parser.add_argument("--upstream", type=int, required=True)
     parser.add_argument("--listen", type=int, default=19770)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--managed", action="store_true", help="Stop accepting new requests when stdin closes")
     args = parser.parse_args()
     with Relay(args.app_id, args.upstream, args.listen, args.root) as relay:
+        if args.managed:
+            import sys
+            import threading
+            relay.daemon_threads = False
+            def supervise():
+                try:
+                    sys.stdin.buffer.read(1)
+                finally:
+                    relay.shutdown()
+            threading.Thread(target=supervise,daemon=True).start()
         print(f"Listening on http://127.0.0.1:{relay.server_port} for {args.app_id}", flush=True)
         try:
             relay.serve_forever()

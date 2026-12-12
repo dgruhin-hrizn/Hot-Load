@@ -275,3 +275,27 @@ class Integration(unittest.TestCase):
                     proc.stdin.close()
                     proc.wait(timeout=4)
             self.wait(lambda s:not s["targets"])
+
+    def test_managed(self):
+        self.start()
+        folder = PROJECT/"build/Hot Load.app/Contents/Resources/Adapters"
+        with subprocess.Popen([sys.executable,"-I","-S","-B","-c",
+            "import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('relay',run_name='__main__')",
+            folder,"client","--upstream",str(self.port),"--listen","0","--managed","--root",self.root],
+            stdout=subprocess.PIPE,stdin=subprocess.PIPE,text=True) as proc:
+            try:
+                url = proc.stdout.readline().split()[2]
+                c = http.client.HTTPConnection(url.split("//")[1], timeout=5)
+                self.stack.callback(c.close)
+                c.request("POST","/v1/responses",b"{}")
+                with c.getresponse() as response:
+                    self.assertEqual(response.status,200)
+                    self.wait(lambda s:bool(s["targets"]))
+                    proc.stdin.close()
+                    self.fixture.release.set()
+                    self.assertIn(b'"done":true',response.read())
+                self.assertEqual(proc.wait(5),0)
+                self.wait(lambda s:not s["targets"])
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()

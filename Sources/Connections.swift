@@ -106,6 +106,7 @@ struct Connections: View {
                         }
                     }
                     if let app {
+                        if app.port != nil { RelayControls(model:model,app:app) }
                         Text("GPU · \(model.connection(app,cpu:false))     CPU · \(model.connection(app,cpu:true))").font(.callout)
                     }
                     Text(model.checks[entry.id] ?? entry.hint).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)

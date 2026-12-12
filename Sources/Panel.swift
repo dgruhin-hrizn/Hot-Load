@@ -30,6 +30,8 @@ final class Controller: ObservableObject {
     @Published var adding = false
     @Published var includedAppsOpen = false
     @Published var installations = [String:Installation]()
+    @Published var relays = [String:RelaySession]()
+    @Published var relayURLs = [String:String]()
     @Published var checks = [String:String]()
     @Published var catalog = false
     @Published var scanLibrary = false {
@@ -141,6 +143,7 @@ final class Controller: ObservableObject {
                     policy = saved
                 }
             }
+            for (id,session) in relays where !policy.apps.contains(where:{ $0.id == id && $0.port == session.port }) { disconnect(id) }
             let effective = automation.resolve(policy,snapshot:snap,now:Date())
             let now = try engine.tick(effective)
             boost.tick(now,policy:thermal,settings:fanSettings)
