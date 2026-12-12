@@ -12,5 +12,6 @@
   {"id":"omlx","name":"oMLX + Splash","kind":"client","hint":"Opt in to API activity or connect native adapters."},
   {"id":"ffmpeg","name":"FFmpeg","kind":"client","hint":"CPU page → row menu → Copy CPU launch command. Append ffmpeg and your arguments."},
   {"id":"handbrake","name":"HandBrakeCLI","kind":"client","hint":"Wrap HandBrakeCLI with the CPU launcher. Hardware encoding is separate."},
-  {"id":"blender","name":"Blender","kind":"client","hint":"Use the CPU launcher for command-line rendering. GPU kernels need a native adapter."}
+  {"id":"blender","name":"Blender","kind":"client","hint":"Use the CPU launcher for command-line rendering. GPU kernels need a native adapter."},
+  {"id":"fleet","name":"Fleet chat","kind":"client","hint":"Reserve GPU time for requests routed to this Mac by the optional fleet CLI."}
 ]

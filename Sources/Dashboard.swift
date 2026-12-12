@@ -4,7 +4,7 @@ import Charts
 
 enum DashboardPage:String,CaseIterable {
     case overview = "Overview", applications = "Applications", performance = "Performance"
-    case automation = "Automation", cooling = "Cooling", diagnostics = "Diagnostics"
+    case automation = "Automation", cooling = "Cooling", fleet = "Fleet", diagnostics = "Diagnostics"
     var icon:String {
         switch self {
         case .overview: return "square.grid.2x2"
@@ -12,6 +12,7 @@ enum DashboardPage:String,CaseIterable {
         case .performance: return "chart.xyaxis.line"
         case .automation: return "bolt.circle"
         case .cooling: return "fanblades"
+        case .fleet: return "desktopcomputer"
         case .diagnostics: return "stethoscope"
         }
     }
@@ -86,6 +87,7 @@ struct Dashboard:View {
                                 ThermalPanel(model:model,boost:model.boost,fanPage:false)
                             }
                         }
+                    case .fleet: FleetPanel()
                     case .diagnostics:
                         Utilities(model:model)
                         Connections(model:model)
