@@ -82,7 +82,8 @@ final class Controller: ObservableObject {
     var lastLogStep: Date?
     var wasSharing: Bool?
     var memorySamples = [MemoryReading]()
-    var resident = [String:UInt64]()
+    var dashboardVisible = false
+    var processReadings = [ProcessSample]()
     var archive = ActivityArchive()
     @Published var keepHistory = false
     var measurements = [SessionPoint]()

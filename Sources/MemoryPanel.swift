@@ -32,8 +32,28 @@ struct MemoryPanel:View {
                             .foregroundStyle(mint)
                     }
                 }.chartYScale(domain:0...100).frame(height:90)
-                ForEach(model.resident.keys.sorted(),id:\.self) { name in
-                    HStack { Text(name); Spacer(); Text(bytes(model.resident[name]) + " resident") }
+                if !model.processReadings.isEmpty {
+                    Divider()
+                    Grid(alignment:.leading,horizontalSpacing:26,verticalSpacing:7) {
+                        GridRow {
+                            Text("Watched process")
+                            Text("Footprint")
+                            Text("CPU use")
+                            Text("Est. CPU power")
+                        }.font(.headline)
+                        ForEach(model.processReadings) { sample in
+                            GridRow {
+                                Text(sample.name).lineLimit(1)
+                                Text(bytes(sample.footprint))
+                                Text(sample.percent.map { String(format:"%.1f%%",$0) } ?? "—")
+                                Text(sample.watts.map { String(format:"%.3f W",$0) } ?? "—")
+                            }.monospacedDigit()
+                        }
+                    }
+                    Text("A full CPU core reads 100%. Power uses macOS process energy estimates over the last sample interval. GPU, separate helper processes and wall power are excluded. A dash means the counter is unavailable or warming up.")
+                        .font(.callout).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+                } else {
+                    Text("Include a running Mac app in Applications to see its memory footprint, CPU use and estimated CPU power.").font(.callout).foregroundColor(muted)
                 }
                 Toggle("Limit background GPU work during sustained memory pressure",isOn:Binding(
                     get:{model.policy.memoryGuard == true},set:{ enabled in model.update { $0.memoryGuard = enabled } }))
@@ -46,18 +66,18 @@ struct MemoryPanel:View {
 
 extension Controller {
     func sampleMemory() {
+        if let last = memorySamples.last, (0..<4.9).contains(Date().timeIntervalSince(last.id)) { return }
         let reading = MemoryReading()
-        if let last = memorySamples.last, reading.id.timeIntervalSince(last.id) < 4.9 { return }
         memorySamples.removeAll { reading.id.timeIntervalSince($0.id) > 900 }
         memorySamples.append(reading)
-        guard dashboardPage == .performance else { return }
+        guard dashboardPage == .performance, dashboardVisible else { processReadings = []; return }
         let watched = Set(policy.apps.compactMap(\.bundleID))
-        var values = [String:UInt64]()
-        for app in NSWorkspace.shared.runningApplications {
+        let previous = processReadings
+        processReadings = NSWorkspace.shared.runningApplications.compactMap { app -> ProcessSample? in
             guard let bundle = app.bundleIdentifier, watched.contains(bundle),
-                  let value = MemoryReading.resident(app.processIdentifier) else { continue }
-            values[app.localizedName ?? bundle,default:0] += value
-        }
-        resident = values
+                  var sample = ProcessSample.read(app.processIdentifier,name:app.localizedName ?? bundle) else { return nil }
+            sample.compare(previous.first { $0.id == sample.id })
+            return sample
+        }.sorted { ($0.name,$0.id) < ($1.name,$1.id) }
     }
 }

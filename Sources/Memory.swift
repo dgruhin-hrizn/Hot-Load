@@ -44,12 +44,7 @@ struct MemoryReading:Identifiable {
         var bytes = MemoryLayout.size(ofValue:usage)
         if sysctlbyname("vm.swapusage",&usage,&bytes,nil,0) == 0 { swap = usage.xsu_used }
     }
-    static func resident(_ pid:pid_t) -> UInt64? {
-        var info = proc_taskinfo()
-        let size = Int32(MemoryLayout.size(ofValue:info))
-        guard proc_pidinfo(pid,PROC_PIDTASKINFO,0,&info,size) == size else { return nil }
-        return info.pti_resident_size
-    }
+
 }
 
 struct MemoryGuard {

@@ -99,7 +99,11 @@ struct Dashboard:View {
     }
 }
 
-extension AppDelegate {
+extension AppDelegate:NSWindowDelegate {
+    func windowWillClose(_ notification:Notification) {
+        controller.dashboardVisible = false
+        controller.processReadings = []
+    }
     func showDashboard() {
         popover.performClose(nil)
         if dashboard == nil {
@@ -111,9 +115,11 @@ extension AppDelegate {
             window.setContentSize(NSSize(width:1150,height:745))
             window.center()
             window.setFrameAutosaveName("Hot Load Dashboard")
+            window.delegate = self
             dashboard = window
         }
         NSApp.activate(ignoringOtherApps:true)
+        controller.dashboardVisible = true
         dashboard?.makeKeyAndOrderFront(nil)
     }
 }
