@@ -2,6 +2,14 @@ import Foundation
 
 @main struct Tests {
     static func main() {
+        var archive = ActivityArchive()
+        let stamp = Date()
+        let activity = Snapshot(targets:["alpha":50,"beta":50],clients:["alpha"],load:65,gpuPauseMS:["alpha":3])
+        archive.record(activity,cpu:10,at:stamp)
+        archive.record(activity,cpu:10,at:stamp)
+        precondition(archive.minutes.count==1 && archive.minutes[0].concurrent==1 && archive.minutes[0].paused==1)
+        archive.record(Snapshot(),cpu:nil,at:stamp.addingTimeInterval(604800))
+        precondition(archive.minutes.count==1 && archive.minutes[0].busy==0)
         var pilot = Autopilot()
         var automatic = Policy()
         automatic.autopilot = true

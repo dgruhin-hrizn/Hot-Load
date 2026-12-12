@@ -71,6 +71,7 @@ struct Dashboard:View {
                     case .performance:
                         MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)
+                        ArchivePanel(model:model)
                     case .automation:
                         PilotPanel(model:model)
                         AutomationPanel(model:model)

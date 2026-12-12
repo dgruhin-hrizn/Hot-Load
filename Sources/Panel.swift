@@ -83,6 +83,8 @@ final class Controller: ObservableObject {
     var wasSharing: Bool?
     var memorySamples = [MemoryReading]()
     var resident = [String:UInt64]()
+    var archive = ActivityArchive()
+    @Published var keepHistory = false
     var measurements = [SessionPoint]()
     var transitions = [SharingChange]()
     var lastPoint = Date.distantPast
@@ -93,6 +95,11 @@ final class Controller: ObservableObject {
         automation.rules = store.read("rules.json",[Rule].self) ?? []
         renderLog.path = UserDefaults.standard.string(forKey:"renderLog") ?? ""
         policy = try store.policy()
+        if let saved = store.read(ActivityArchive.file,[ActivityMinute].self) {
+            keepHistory = true
+            archive.minutes = Array(saved.suffix(10080))
+            archive.prune(Date())
+        }
     }
     func update(_ change: (inout Policy)->Void) {
         var next = policy
@@ -159,6 +166,7 @@ final class Controller: ObservableObject {
                 lastPoint = Date()
                 recordSession(now,at:lastPoint)
                 sampleMemory()
+                logActivity(at:lastPoint)
                 objectWillChange.send()
             }
             if snapshotChanged || cpuLoad != previousCPU { onTick?(snap) }

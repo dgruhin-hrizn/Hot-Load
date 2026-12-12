@@ -176,7 +176,10 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.terminate(nil)
     }
     func applicationWillTerminate(_ notification:Notification) {
-        if !preview, let controller { Updates.shared.finish(controller) }
+        if !preview, let controller {
+            if controller.keepHistory { try? controller.archive.flush(store,at:Date(),force:true) }
+            Updates.shared.finish(controller)
+        }
         controller?.boost.stop()
     }
     func popoverDidClose(_ notification: Notification) {
