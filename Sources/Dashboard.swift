@@ -71,7 +71,9 @@ struct Dashboard:View {
                     case .performance:
                         MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)
-                    case .automation: AutomationPanel(model:model)
+                    case .automation:
+                        PilotPanel(model:model)
+                        AutomationPanel(model:model)
                     case .cooling:
                         HStack(alignment:.top,spacing:18) {
                             VStack(alignment:.leading) {

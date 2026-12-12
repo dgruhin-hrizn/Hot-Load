@@ -2,6 +2,30 @@ import Foundation
 
 @main struct Tests {
     static func main() {
+        var pilot = Autopilot()
+        var automatic = Policy()
+        automatic.autopilot = true
+        func simulate(_ time:Double, _ cpu:Bool = false) -> FlightPlan {
+            pilot.plan(automatic,active:Set(automatic.apps.map(\.id)),cpu:cpu,requests:[],front:nil,now:time)
+        }
+        precondition(simulate(0).shares["omlx"] == 85)
+        precondition(simulate(3).shares["comfyui"] == 30)
+        automatic.apps[1].gpuMax = 40
+        precondition(simulate(4).shares["comfyui"] == 60)
+        automatic.apps[1].gpuMax = nil
+        precondition(simulate(5,true).shares["comfyui"] == 50)
+        automatic.mode = .off
+        precondition(simulate(6).shares["comfyui"] == 100)
+        automatic.mode = .auto
+        for n in 2...12 {
+            if n > 2 { automatic.add(Workload(id:"w"+String(n),name:"Test",weight:1,source:.client)) }
+            for i in 1..<n {
+                for j in automatic.apps.indices { automatic.apps[j].kind = j < i ? .interactive : .batch }
+                let plan = simulate(Double(n*20+i))
+                precondition(plan.shares.values.reduce(0,+)==100 && plan.shares.values.allSatisfy{$0>0})
+            }
+        }
+        print("PASS Autopilot burst, caps, off, CPU and 66 contention groups")
         print(try! Checks.benchmark())
         precondition(Checks.newer("v1.10.0",than:"1.9.0"))
         precondition(!Checks.newer("v1.0.1-rc",than:"1.0.0"))

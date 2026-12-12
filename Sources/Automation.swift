@@ -8,6 +8,7 @@ enum Preset:String,CaseIterable,Codable {
     func apply(to original:Policy, favorite:String?, saved:Policy?) -> Policy {
         var value = original
         value.mode = .auto
+        value.autopilot = nil
         switch self {
         case .balanced:
             value.balance()
@@ -26,8 +27,10 @@ enum Preset:String,CaseIterable,Codable {
             value.thermal = saved.thermal
             value.memoryGuard = saved.memoryGuard
             value.relativeGoal = saved.relativeGoal
+            value.autopilot = saved.autopilot
             for i in value.apps.indices {
                 guard let app = saved.apps.first(where:{$0.id == value.apps[i].id}) else { continue }
+                value.apps[i].kind = app.kind
                 value.apps[i].weight = app.weight
                 value.apps[i].cpuWeight = app.cpuWeight
                 value.apps[i].gpuMax = app.gpuMax

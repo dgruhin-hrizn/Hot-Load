@@ -27,6 +27,7 @@ struct Workload: Codable, Identifiable, Equatable {
     var cpuWeight: Int?
     var cpuMax: Int?
     var gpuMax: Int?
+    var kind: WorkKind?
     static func validBundleID(_ id: String) -> Bool {
         id.range(of: "^[A-Za-z0-9][A-Za-z0-9.-]{0,199}\\z", options: .regularExpression) != nil
     }
@@ -41,6 +42,7 @@ struct Policy: Codable, Equatable {
         .init(id: "comfyui", name: "ComfyUI", weight: 50, source: .client, adapter:"client"),
         .init(id: "omlx", name: "oMLX", weight: 50, source: .client, adapter:"client")
     ]
+    var autopilot: Bool?
     var relativeGoal: Int?
     var memoryGuard: Bool?
     var thermal: ThermalPolicy? = nil
@@ -153,6 +155,8 @@ struct Snapshot: Codable, Equatable {
     var stepTimestamps: [String:Double]?
     var stepSeconds: [String:Double]?
     var references: [String:Double]?
+    var pilotGPU: [String:String]?
+    var pilotCPU: [String:String]?
     var memoryLimited: [String]?
     var levels: [String:String] = [:]
 }

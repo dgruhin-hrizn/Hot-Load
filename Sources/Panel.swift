@@ -266,6 +266,20 @@ struct AppRow: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(app.id,forType:.string)
                     }
+                    Menu("Autopilot role") {
+                        ForEach(WorkKind.allCases,id:\.self) { kind in
+                            Button {
+                                model.update { p in
+                                    if let i = p.apps.firstIndex(where:{$0.id == app.id}) {
+                                        p.apps[i].kind = kind == .automatic ? nil : kind
+                                    }
+                                }
+                            } label: {
+                                if (app.kind ?? .automatic) == kind { Label(kind.rawValue,systemImage:"checkmark") }
+                                else { Text(kind.rawValue) }
+                            }
+                        }
+                    }
                     Button("Favor this app · 75%") { model.update { $0.set(app.id,75,cpu:cpu) } }
                     if cpu {
                         Button("Copy CPU launch command") {

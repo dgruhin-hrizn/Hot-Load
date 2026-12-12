@@ -44,7 +44,7 @@ struct Checks {
         for i in copy.apps.indices {
             let a = copy.apps[i]
             copy.apps[i] = Workload(id:a.id,name:a.id,weight:a.weight,source:.client,goal:a.goal,
-                protect:a.protect,cpuWeight:a.cpuWeight,cpuMax:a.cpuMax,gpuMax:a.gpuMax)
+                protect:a.protect,cpuWeight:a.cpuWeight,cpuMax:a.cpuMax,gpuMax:a.gpuMax,kind:a.kind)
         }
         return copy
     }

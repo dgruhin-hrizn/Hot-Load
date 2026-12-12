@@ -123,6 +123,8 @@ final class Engine {
     private var memoryGuard = MemoryGuard()
     private var references = SoloReference()
     private var feedback = Feedback()
+    private var pilotGPU = Autopilot()
+    private var pilotCPU = Autopilot()
     private var thermalController = ThermalController()
     private let sensors = ThermalMonitor()
     private var lastIdle = [String:Double]()
@@ -220,7 +222,10 @@ final class Engine {
         var snap = Snapshot(mode:policy.mode, clients:live, load:load)
         snap.includedApps = Dictionary(uniqueKeysWithValues:included)
         let cpu = policy.apps.filter { busy($0,cpu:true) }
-        snap.cpuTargets = policy.targets(Set(cpu.map(\.id)),cpu:true)
+        let cpuPlan = pilotCPU.plan(policy,active:Set(cpu.map(\.id)),cpu:true,requests:[],front:lastFront,now:ProcessInfo.processInfo.systemUptime)
+        snap.cpuTargets = cpuPlan.shares
+        snap.pilotCPU = cpuPlan.reasons
+        var requests = Set<String>()
         for app in cpu {
             if let pause = sample("pause-cpu-" + app.id,at:now,ttl:2,after:lastIdle["cpu:" + app.id] ?? 0) {
                 if snap.cpuPauseMS == nil { snap.cpuPauseMS = [:] }
@@ -248,6 +253,7 @@ final class Engine {
             let signal = app.source == .generation ? (now.timeIntervalSince(lastActivity) < 2 ? omlx : nil)
                                                    : discovery.signal(app,now:now)
             let requested = locked(store.file("request-\(app.id).lock"))
+            if requested { requests.insert(app.id) }
             let running = app.bundleID.map(runningBundles.contains) ?? false
             var detail = "Idle"
             if live.contains(app.id) {
@@ -317,10 +323,13 @@ final class Engine {
             }
         }
         snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,now:uptime)
+        let gpuPlan = pilotGPU.plan(policy,active:active,cpu:false,requests:requests,front:lastFront,now:uptime)
+        snap.pilotGPU = gpuPlan.reasons
+        if !gpuPlan.favored.isEmpty { snap.allocations = gpuPlan.shares }
         snap.allocations = policy.capped(snap.allocations)
         snap.targets = snap.allocations
         // Protected workloads still reserve a share, while their own gate stays open.
-        for app in policy.apps where app.protect == true && active.contains(app.id) {
+        for app in policy.apps where (app.protect == true || gpuPlan.favored.contains(app.id)) && active.contains(app.id) {
             snap.targets[app.id] = policy.mode == .off ? 100 : app.ceiling(false)
             if live.contains(app.id) { snap.status[app.id] = snap.targets[app.id] == 100 ? "Protected · full speed" : "Protected · capped" }
         }
