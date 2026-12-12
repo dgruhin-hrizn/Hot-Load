@@ -24,7 +24,7 @@ if app.is_symlink() or any(p.is_symlink() for p in app.rglob("*")):
 contents = app / "Contents"
 expected = {"Info.plist", "_CodeSignature/CodeResources", "MacOS/GPUCoordinator",
             "Resources/AppIcon.icns"}
-resources = ["LICENSE", "Guide.txt", "PRIVACY.md", "SECURITY.md", "Registry/engines.json",
+resources = ["Docs/Adapters.md", "LICENSE", "Guide.txt", "PRIVACY.md", "SECURITY.md", "Registry/engines.json",
              "Adapters/gpucoord.py", "Adapters/lms_watch.py", "Adapters/mlx_stream.py", "Adapters/relay.py"]
 for path in resources:
     source = Path(path)

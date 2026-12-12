@@ -25,6 +25,8 @@ final class Controller: ObservableObject {
     @Published var focusApp: String?
     @Published var adding = false
     @Published var includedAppsOpen = false
+    @Published var installations = [String:Installation]()
+    @Published var checks = [String:String]()
     @Published var catalog = false
     @Published var scanLibrary = false {
         didSet { engine.discovery.scanning = scanLibrary && catalog }
@@ -285,14 +287,7 @@ struct AppRow: View {
                         Button("Set token goal…") { model.editNumber(app,port:false) }
                         if app.port != nil {
                             Button("Change local port…") { model.editNumber(app,port:true) }
-                            Button("Copy relay command") {
-                                let relay = Bundle.main.resourceURL!.appendingPathComponent("Adapters/relay.py").path
-                                let path = relay.replacingOccurrences(of:"'",with:"'\\''")
-                                let relayPort = 19770 + (model.policy.apps.firstIndex(where:{ $0.id == app.id }) ?? 0)
-                                let cmd = "python3 -B '\(path)' \(app.id) --upstream \(app.port!) --listen \(relayPort)"
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(cmd,forType:.string)
-                            }
+                            Button("Copy relay command") { model.copyRelay(app) }
                         }
                     }
                     if model.policy.apps.count > 1 {

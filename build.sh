@@ -46,7 +46,7 @@ cp Info.plist "$app/Contents/Info.plist"
 mkdir -p "$stage/AppIcon.iconset"
 swift Tools/Icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
-cp LICENSE Guide.txt PRIVACY.md SECURITY.md Registry/engines.json "$app/Contents/Resources/"
+cp Docs/Adapters.md LICENSE Guide.txt PRIVACY.md SECURITY.md Registry/engines.json "$app/Contents/Resources/"
 cp Adapters/{gpucoord,relay,lms_watch,mlx_stream}.py "$app/Contents/Resources/Adapters/"
 flags=(-swift-version 5 -O -target arm64-apple-macosx14.0)
 if [[ "$variant" == boost ]]; then

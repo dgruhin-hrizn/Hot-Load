@@ -30,14 +30,16 @@ struct CatalogPanel: View {
                                         Text(":" + String(port)).font(.system(size:11,design:.monospaced)).foregroundColor(muted)
                                             .help("Match this port to the local server. Choose Added → Change port to correct it.")
                                     }
+                                    if !found, let install = model.installations[entry.id] { Text(install.label).foregroundColor(mint).font(.caption) }
                                     if found { Text("Online").font(.caption).foregroundColor(mint).help("A local server responded. It may be idle.") }
                                 }
-                                Text(entry.hint).font(.system(size:11)).foregroundColor(muted)
+                                Text(model.checks[entry.id] ?? entry.hint).font(.system(size:11)).foregroundColor(muted)
                                     .fixedSize(horizontal:false,vertical:true)
                             }
                             Spacer()
                             if let app {
                                 Menu {
+                                    Button("Test connection") { model.testConnection(app) }
                                     if app.port != nil { Button("Change port…") { model.editNumber(app,port:true) } }
                                     Button("Remove") { model.update { $0.remove(entry.id) } }.disabled(model.policy.apps.count == 1)
                                 } label: { Text("Added") }.fixedSize()
@@ -64,6 +66,7 @@ extension Controller {
         adding = false
         catalog = show
         scanLibrary = false
+        if show { scanInstalled() }
     }
     func toggleObservation(_ app: Workload) {
         if app.source != .generation {
