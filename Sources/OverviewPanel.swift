@@ -63,7 +63,7 @@ struct OverviewPanel: View {
                 if let rule = model.automation.current {
                     Button("Active rule · " + rule.preset.rawValue) { model.dashboardPage = .automation; model.openDashboard?() }
                 } else if snap.mode == .off {
-                    Button("Enable automatic sharing") { model.update { $0.mode = .auto } }
+                    Button("Use saved priorities") { model.update { $0.style = .automatic } }
                         .help("Restore saved priorities, limits and thermal pacing.")
                 }
                 if snap.targets.isEmpty && snap.cpuTargets.isEmpty {

@@ -24,7 +24,7 @@ struct Autopilot {
                        now:Double) -> FlightPlan {
         let normal = FlightPlan(shares:policy.targets(active,cpu:cpu))
         let running = policy.apps.filter { active.contains($0.id) }
-        guard policy.autopilot == true, policy.mode == .auto else { previous = []; return normal }
+        guard policy.autopilot == true, policy.mode == .auto else { previous = []; burstUntil = -Double.infinity; nextBurst = -Double.infinity; return normal }
         let favorites = running.filter { app in
             switch app.kind ?? .automatic {
             case .interactive: return true
@@ -36,8 +36,12 @@ struct Autopilot {
         }
         let favored = Set(favorites.map(\.id))
         let others = running.filter { !favored.contains($0.id) }
+        guard !favorites.isEmpty, !others.isEmpty else {
+            previous = []
+            burstUntil = -Double.infinity
+            return normal
+        }
         defer { previous = favored }
-        guard !favorites.isEmpty, !others.isEmpty else { return normal }
         if !favored.subtracting(previous).isEmpty && now >= nextBurst {
             burstUntil = now + 2
             nextBurst = now + 12
@@ -51,5 +55,37 @@ struct Autopilot {
             for (app,value) in zip(group,values) { shares[app.id] = value+minimum-1 }
         }
         return FlightPlan(shares:policy.capped(shares,cpu:cpu),favored:favored,burst:burst)
+    }
+}
+
+// Keep wire protocol v1 intact while exposing Autopilot as a distinct choice.
+enum SharingStyle:String, CaseIterable {
+    case automatic = "Priorities", pilot = "Autopilot", adaptive = "Adaptive", off = "Off"
+    var summary:String {
+        switch self {
+        case .automatic: return "Share by saved priority during competition. Solo jobs run freely within your caps and safety limits."
+        case .pilot: return "Favor interactive jobs automatically. A burst gives new requests extra time before background work recovers."
+        case .adaptive: return "Adjust GPU reservations to token goals. CPU work follows saved priorities."
+        case .off: return "Pause scheduling, limits and rules. Fan controls stay active."
+        }
+    }
+}
+extension Policy {
+    var style:SharingStyle {
+        get {
+            switch mode {
+            case .auto: return autopilot == true ? .pilot : .automatic
+            case .adaptive: return .adaptive
+            case .off: return .off
+            }
+        }
+        set {
+            autopilot = newValue == .pilot ? true : nil
+            switch newValue {
+            case .automatic,.pilot: mode = .auto
+            case .adaptive: mode = .adaptive
+            case .off: mode = .off
+            }
+        }
     }
 }

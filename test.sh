@@ -23,3 +23,4 @@ else
 fi
 python3 Tools/check_adapter.py -- python3 Adapters/example_worker.py
 python3 Tools/check_adapter.py --cpu -- python3 Adapters/example_worker.py
+python3 Tools/stress.py --cycles 24

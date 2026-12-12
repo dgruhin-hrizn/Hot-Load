@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 · development preview
+
+- Fleet checks the model before choosing the least busy compatible host. Only the selected host receives the prompt.
+- Added live recommendations and exposed Autopilot directly in the dashboard and menu bar. Restarting a request inside the cooldown no longer carries over the previous burst.
+- Performance shows watched process footprint, CPU usage and estimated CPU power. It stops sampling process counters after the dashboard closes.
+- The updater now checks the full minimum OS version and verifies the result after exchange. It attempts rollback on validation failure. Standard Homebrew receipts disable automatic installation.
+- Added multi-worker stress checks and a signed cross-version upgrade harness.
+
 ## 1.1.0 · development preview
 
 - Added managed relays, removable CPU launchers, an adapter contract harness and three creative CLI registrations.

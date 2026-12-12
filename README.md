@@ -20,17 +20,17 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
-## What’s in development · 1.1.0
+## What’s in development · 1.1.1
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
 
-- **Automation → Autopilot** gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Automatic mode uses Autopilot when enabled. Adaptive and Off bypass it.
+- **Autopilot** is selectable in the menu bar or dashboard. It gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Use Priorities for a saved split, Adaptive for token goals, or Off to pause scheduling.
 - **Applications** starts temporary loopback relays and installs removable CPU launchers for FFmpeg, Blender and HandBrakeCLI. A relay signals demand. It does not modify engines. The launchers wrap new CLI jobs only.
-- **Performance** optionally saves seven days of minute summaries. Turn it off to delete history. Compare workload activity and actual pause coverage across sessions.
-- **Fleet** compares trusted SSH hosts on demand. Use the [optional CLI](Docs/Adapters.md#hot-load-11) to direct one non-streaming request to a compatible server. No automatic network scan. The selected Mac receives the prompt.
+- **Performance** shows watched desktop processes with their memory footprint, CPU utilization and estimated CPU watts. It optionally saves seven days of minute summaries. Turn it off to delete history. Compare workload activity and actual pause coverage across sessions.
+- **Fleet** compares trusted SSH hosts on demand. Chat preflight checks a model ID fingerprint with each chosen host before ranking eligible servers. Use the [optional CLI](Docs/Adapters.md#hot-load-11) to direct one non-streaming request to a compatible server. No automatic network scan. The selected Mac receives the prompt.
 - **Diagnostics** offers verified updates on idle quit for direct installs. Leave automatic installation off for Homebrew.
 
-[Autopilot preview](Docs/autopilot.png) · [Build and check a worker](Docs/Developers.md) · [Privacy details](PRIVACY.md#optional-11-features)
+[Overview guidance](Docs/guidance.png) · [Autopilot preview](Docs/autopilot.png) · [Build and check a worker](Docs/Developers.md) · [Privacy details](PRIVACY.md#optional-11-features)
 
 ## 1.0.0 dashboard
 

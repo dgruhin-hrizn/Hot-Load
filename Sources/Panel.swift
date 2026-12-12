@@ -13,6 +13,7 @@ enum MainTab: String, CaseIterable {
 final class Controller: ObservableObject {
     @Published var dashboardPage = DashboardPage.overview
     var openDashboard: (() -> Void)?
+    @Published var previewCompetition = false
     @Published var draft = Rule()
     var automation = Automation()
     let store: Store
@@ -394,13 +395,7 @@ struct AppRow: View {
 
 struct Panel: View {
     @ObservedObject var model: Controller
-    var about: String {
-        switch model.policy.mode {
-        case .adaptive: return "GPU priorities adjust to optional token goals. CPU uses the saved split."
-        case .auto: return "Busy apps split time by priority. A job running alone gets full speed unless capped or limited by heat."
-        case .off: return "Priorities and limits are paused. Fan controls stay active."
-        }
-    }
+    var about: String { model.policy.style.summary }
     var body: some View {
         VStack(spacing:0) {
             HStack(spacing:9) {
@@ -419,7 +414,7 @@ struct Panel: View {
                     Image(systemName:"waveform.path.ecg").font(.system(size:18,weight:.bold)).foregroundColor(mint)
                     Text("Hot Load").font(.system(size:17,weight:.semibold))
                     if model.mainTab == .overview {
-                        Text(model.policy.mode == .auto ? "Automatic" : model.policy.mode.rawValue)
+                        Text(model.policy.style.rawValue)
                             .font(.callout).foregroundColor(muted)
                     }
                 }
@@ -464,11 +459,7 @@ struct Panel: View {
                 Text("Sharing mode").font(.headline)
                 if let rule = model.automation.current { Text(rule.preset.rawValue + " rule").foregroundColor(mint) }
                 Spacer()
-                Picker("Sharing mode",selection:Binding(get:{model.policy.mode},set:{ mode in model.update { $0.mode = mode } })) {
-                    Text("Automatic").tag(Mode.auto)
-                    Text("Adaptive").tag(Mode.adaptive)
-                    Text("Off").tag(Mode.off)
-                }.labelsHidden().frame(width:138).help(model.policy.mode.instruction)
+                SharingPicker(model:model).labelsHidden().frame(width:138)
             }
             Text(about).font(.callout).foregroundColor(muted).frame(maxWidth:.infinity,alignment:.leading)
                 .fixedSize(horizontal:false,vertical:true).padding(.vertical,8)

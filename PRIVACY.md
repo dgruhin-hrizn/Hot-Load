@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-Hot Load 1.1.0 · December 12, 2026
+Hot Load 1.1.1 · December 12, 2026
 
 **No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
@@ -27,7 +27,7 @@ macOS preferences store the menu bar display and animation choices under `menuRe
 
 The coordinator creates `~/Library/Application Support/GPU Coordinator` with owner-only access. `policy.json` holds your settings, workload labels, IDs, ports and optional bundle identifiers, thermal preferences, a saved RPM and curves. Saving a speed never stores administrator authorization. `state.json` is replaced with the latest status, targets, GPU readings and rates. Lock files, the most recent rate or pulse for an ID, and an optional user-supplied `adapters.json` can remain after quit. Expiration stops scheduling effects, not storage. There is no history database. The coordinator does not save API keys, server-returned model lists, prompts or generated output. Names you type may themselves identify private work.
 
-Neither edition requires Accessibility, Screen Recording or Full Disk Access. The standard edition has no administrator prompt. Only the [Fan Boost edition](Docs/Thermals.md) can request administrator authorization, after you choose Start hold, Save & start or Start curve and confirm the session. A fixed hold can continue until stopped. Curves end within 30 minutes. A private Unix socket and staged helper are normally removed on exit. No password is collected by the app. No background service or login item is installed.
+Neither edition requires Accessibility, Screen Recording or Full Disk Access. The standard edition has no administrator prompt. Only the [Fan Boost edition](Docs/Thermals.md) can request administrator authorization, after you choose Start hold, Save & start or Start curve and confirm the session. A fixed hold can continue until stopped. Curves end within 30 minutes. A private Unix socket and staged helper are normally removed on exit. No password is collected by the app. Launch at login is opt-in. No always-on helper is installed.
 
 ## Stop and remove
 
@@ -52,5 +52,7 @@ The report exports counts and mode. Priority exports also include workload IDs a
 
 - Managed relays run until stopped or the app quits. Their loopback ports change on restart. They finish accepted streams on a normal stop. Installed creative CPU launchers are executable scripts named launch-ID under the local support directory. Removing the launcher leaves the original apps untouched.
 - Seven-day history stores per-minute activity counts by workload ID and system load in activity-v1.json. Switch history off to delete it. Pruning runs while Hot Load is running and on the next launch.
-- Fleet saves SSH aliases in app preferences. Refresh invokes SSH only for the selected trusted hosts. The command returns aggregate load, pressure-limit status and job counts. The separate chat CLI sends input to one chosen host over SSH and asks that host to submit it to a loopback server. Only use endpoints and Macs you trust. A verified host key identifies a machine, not which process owns a port. No retries, URL discovery or background scanning.
+- Fleet saves SSH aliases in app preferences. Refresh invokes SSH only for the selected trusted hosts. The command returns aggregate load, pressure-limit status and job counts. Chat preflight also sends a SHA-256 fingerprint of the requested model ID to each chosen host. Hosts can match it to known models. Only the selected host receives the request body. The separate chat CLI sends input to one chosen host over SSH and asks that host to submit it to a loopback server. Only use endpoints and Macs you trust. A verified host key identifies a machine, not which process owns a port. No retries, URL discovery or background scanning.
 - Automatic updates are off by default. When enabled, GitHub and its download host receive a request for your edition. Hot Load checks the release digest, Apple signature, publisher, version, edition and Gatekeeper assessment. Quit while idle without active relays or fan overrides to install. Homebrew users should leave automatic installation disabled.
+
+- While the Performance dashboard is open, process footprint, CPU time and CPU energy counters are read for watched desktop applications. Per-process CPU percentages and watt estimates stay in memory. They do not include GPU power or attribute energy to a specific prompt.

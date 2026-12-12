@@ -1,0 +1,57 @@
+import SwiftUI
+
+struct SharingPicker:View {
+    @ObservedObject var model:Controller
+    var body:some View {
+        Picker("Saved mode",selection:Binding(get:{model.policy.style},set:{ style in model.update { $0.style = style } })) {
+            ForEach(SharingStyle.allCases,id:\.self) { style in Text(style.rawValue).tag(style).help(style.summary) }
+        }.help(model.policy.style.summary)
+    }
+}
+
+struct NextStep:View {
+    @ObservedObject var model:Controller
+    private var snap:Snapshot { model.snap }
+    private var advice:(String,String,String,DashboardPage) {
+        if snap.mode == .off {
+            return ("Monitoring only","Choose Priorities for a fixed split during competition, Autopilot for short interactive bursts, or Adaptive for a measured token goal.","Preview Autopilot",.automation)
+        }
+        if snap.memoryLimited?.isEmpty == false || snap.cooling?.reduced.isEmpty == false {
+            let heat = snap.cooling?.reduced.isEmpty == false
+            return (heat ? "Heat is limiting work" : "Memory pressure is limiting work",
+                    "Raising an app’s priority won’t remove this limit. Review current pressure and your safety settings before changing the split.",
+                    heat ? "Review cooling" : "Check pressure",heat ? .cooling : .performance)
+        }
+        let limited = snap.clients.filter { (snap.targets[$0] ?? 100) < 100 }
+        let cpus = snap.cpuTargets.filter { $0.value < 100 }.keys
+        if !limited.isEmpty || !cpus.isEmpty {
+            let waiting = limited.filter { snap.gpuPauseMS?[$0] == nil } + cpus.filter { snap.cpuPauseMS?[$0] == nil }
+            if let first = waiting.first, let app = model.policy.apps.first(where:{$0.id == first}) {
+                return ("Waiting for pacing evidence","\(app.name) has a target below 100%. No recent pause was reported. Short batches and older adapters may not report waits.","Review adapters",.diagnostics)
+            }
+            return ("Pacing confirmed","Every connected worker with a reduced target reported a recent wait. Compare throughput and background progress for the same model and workload.","Compare performance",.performance)
+        }
+        if !snap.targets.isEmpty && snap.clients.isEmpty {
+            return ("Demand detected","An observer can reserve time for a request. A cooperating background adapter must actually yield. Connect the job you want to slow down.","Find adapters",.applications)
+        }
+        if snap.targets.isEmpty && snap.cpuTargets.isEmpty {
+            return ("Start with two jobs","Connect a background worker in Applications, then start an interactive request. The live target shows the requested limit. A measured pause confirms that the worker yielded.","See a sample split",.automation)
+        }
+        return ("No pacing needed","Workers can run freely within their limits. Simulate another job to see how reservations change without starting it.","Preview competition",.automation)
+    }
+    var body:some View {
+        let item = advice
+        HStack(spacing:16) {
+            Image(systemName:"lightbulb").foregroundColor(mint).font(.title2)
+            VStack(alignment:.leading,spacing:5) {
+                Text(item.0).font(.headline)
+                Text(item.1).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+            }
+            Spacer()
+            Button(item.2) {
+                if item.3 == .automation { model.previewCompetition = true }
+                model.dashboardPage = item.3
+            }.fixedSize()
+        }.surface()
+    }
+}

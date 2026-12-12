@@ -30,3 +30,12 @@ Read [Privacy and permissions](PRIVACY.md) for network destinations, local reten
 The optional updater downloads the selected edition only. It checks the GitHub asset digest and extracts regular files to a fresh directory, checks the Developer ID requirement for the app and team, asks Gatekeeper for an assessment, verifies the version and edition, and repeats verification before an atomic exchange on idle quit. It does not request elevation. Keep it disabled for Homebrew installations. Use the update test harness only with release archives from a trusted source.
 
 Fleet requires explicitly selected, trusted SSH aliases. It enables neither remote login nor silent host key acceptance. No network discovery is performed. A trusted Mac or its local inference service can see any request sent there. Use equivalent servers and a non-sensitive test request first. A model name match alone cannot establish the integrity of a model or server.
+
+### Update installation checks in 1.1.1
+
+The app verifies the installed candidate again after atomic exchange. A failed check attempts to swap the predecessor back. If restoration fails the app preserves the predecessor and reports its location. Run the signed upgrade harness using copies of two genuine app versions of the same edition. No app in Applications is replaced by this test.
+
+~~~sh
+swiftc Sources/SignedUpdate.swift Tests/UpgradeTests.swift -o build/test-upgrade
+build/test-upgrade "/path/to/old/Hot Load.app" 1.1.0 "/path/to/new/Hot Load.app" 1.1.1
+~~~

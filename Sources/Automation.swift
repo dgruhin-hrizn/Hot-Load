@@ -18,6 +18,8 @@ enum Preset:String,CaseIterable,Codable {
             value.set(favorite,75)
             value.set(favorite,75,cpu:true)
         case .quiet:
+            value.mode = original.mode == .off ? .auto : original.mode
+            value.autopilot = original.autopilot
             value.thermal = ThermalPolicy(profile:.quiet)
         case .full:
             value.mode = .off

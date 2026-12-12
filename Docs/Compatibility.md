@@ -53,6 +53,18 @@ Run `python3 -B Tools/live_encode.py` with FFmpeg and libx264 installed. The ins
 
 ## 1.1 development checks
 
-The local suite passed 21 Python tests, Swift and C++ checks, and both reference adapter contracts. The CPU launcher produced the same FFmpeg file with a 50% cap and after recovery. Blender and HandBrakeCLI have launch templates only. The fleet test used SSH and a temporary loopback fixture on a second Mac. A matching request was received once and an incorrect model was rejected. This does not measure real distributed inference.
+The local suite passed 21 Python tests, Swift and C++ checks, and both reference adapter contracts. The CPU launcher produced the same FFmpeg file with a 50% cap and after recovery. Later direct CLI tests verified both launch paths as described below. The fleet test used SSH and a temporary loopback fixture on a second Mac. A matching request was received once and an incorrect model was rejected. This does not measure real distributed inference.
 
 The updater test extracted both signed editions into private temporary folders, verified them, exercised a reversible filesystem exchange and rejected modified files and mismatched versions. Run ./Tools/check_updates.sh with the absolute directory of the two archives matching the checkout. This test leaves Applications alone. A production unattended upgrade is unverified.
+
+## 1.1.1 validation
+
+The 1.1.0 CPU adapter ran HandBrakeCLI x264 on a generated clip (2.57 seconds unrestricted and 3.29 seconds capped at 50%). Two warmed Blender Cycles CPU renders took 1.45 and 1.42 seconds unrestricted, then 2.44 and 2.40 seconds under a 50% cap in alternating trials. Capped trials reported waits. All outputs were readable. These tests used command-line tools and direct CPU launch, not GPU encoding or GUI integration.
+
+For 1.1.1, two separate Macs ran temporary llama.cpp b13171 servers using the same tiny 15M GGUF with different model aliases and synthetic load readings. Each host generated 16 tokens for its matching alias, including when the only compatible host ranked busier. The unknown-model request was refused. Both server logs showed one generation apiece. This checks routing behavior. It does not measure distributed throughput or imply that two servers with the same model name have equivalent weights.
+
+A private 240-transition test exercised twelve independent IDs on CPU and GPU with Auto, Off and Adaptive policies, changes in membership, caps and return to idle. The observed 95th percentile was 133 ms and maximum was 150 ms. Run \`python3 -B Tools/stress.py --cycles 240\` after building. The test uses an isolated coordinator with synthetic clients.
+
+Both signed 1.1.0 editions upgraded to their corresponding 1.1.1 candidates in temporary directories. The harness checked wrong-edition refusal, retention of the previous version, downgrade rejection and a new engine heartbeat. This exercises the installer separately from the GitHub download and application quit sequence.
+
+The process power measurement uses differences between macOS resource counters for the same process identity. Hot Load suppresses missing, reset and stale samples. A short isolated test process showed 0.0% CPU while sleeping and about one core while busy. Treat power as an operating system estimate. Work performed by helper processes is outside the displayed process.

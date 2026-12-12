@@ -19,8 +19,13 @@ import UniformTypeIdentifiers
         pending = nil
         if message.contains("installs on idle quit") { message = "" }
     }
+    var managedByBrew:Bool {
+        ["/opt/homebrew","/usr/local"].contains {
+            FileManager.default.fileExists(atPath:$0 + "/Caskroom/hot-load/.metadata")
+        }
+    }
     private var enabled:Bool {
-        UserDefaults.standard.bool(forKey:"dailyUpdates") && UserDefaults.standard.bool(forKey:"signedUpdates")
+        !managedByBrew && UserDefaults.standard.bool(forKey:"dailyUpdates") && UserDefaults.standard.bool(forKey:"signedUpdates")
     }
     func finish(_ model:Controller) {
         guard let pending else { return }
@@ -132,7 +137,9 @@ struct Utilities:View {
                 }
                 Text(updates.checking ? "Checking…" : updates.message).foregroundColor(muted)
             }
-            if daily {
+            if daily && updates.managedByBrew {
+                Text("Homebrew manages this installation. Use brew upgrade --cask hot-load.").foregroundColor(muted)
+            } else if daily {
                 Toggle("Install verified updates on idle quit · direct downloads only",isOn:$signedUpdates)
                     .help("Manual installations in Applications only. Leave off for Homebrew. Requires idle workers, no fan override and no managed relay.")
                     .onChange(of:signedUpdates) { _,on in if on { updates.check(manual:true) } else { updates.discard() } }

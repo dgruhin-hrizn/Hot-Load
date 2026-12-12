@@ -29,6 +29,27 @@ import Foundation
         precondition(archive.minutes.count==1 && archive.minutes[0].concurrent==1 && archive.minutes[0].paused==1)
         archive.record(Snapshot(),cpu:nil,at:stamp.addingTimeInterval(604800))
         precondition(archive.minutes.count==1 && archive.minutes[0].busy==0)
+        var modes = Policy()
+        for style in SharingStyle.allCases {
+            modes.style = style
+            let decoded = try! JSONDecoder().decode(Policy.self,from:JSONEncoder().encode(modes))
+            precondition(decoded.style == style && decoded.valid)
+        }
+        modes.style = .pilot
+        modes.style = .automatic
+        precondition(modes.mode == .auto && modes.autopilot == nil)
+        modes.style = .pilot
+        precondition(Preset.quiet.apply(to:modes,favorite:nil,saved:nil).style == .pilot)
+        var edge = Autopilot()
+        func transition(_ ids:Set<String>,_ now:Double) -> FlightPlan {
+            edge.plan(modes,active:ids,cpu:false,requests:[],front:nil,now:now)
+        }
+        precondition(transition(["omlx"],0).shares == ["omlx":100])
+        precondition(transition(["omlx","comfyui"],1).burst)
+        precondition(!transition(["comfyui"],1.2).burst)
+        precondition(!transition(["omlx","comfyui"],1.3).burst)
+        precondition(!transition(["omlx"],13).burst)
+        precondition(transition(["omlx","comfyui"],14).burst)
         var pilot = Autopilot()
         var automatic = Policy()
         automatic.autopilot = true

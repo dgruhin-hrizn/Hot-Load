@@ -6,13 +6,13 @@ struct PilotPanel:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             Toggle("Autopilot",isOn:Binding(get:{model.policy.autopilot == true && model.policy.mode == .auto},set:{ flag in
-                model.update { $0.autopilot = flag ? true : nil; $0.mode = .auto }
+                model.update { $0.style = flag ? .pilot : .automatic }
             })).font(.headline).toggleStyle(.switch)
             Text("Favor interactive requests and frontmost apps during competition. Give them a two-second burst, then reserve at least 70% where possible. Keep interactive GPU workers at full speed within explicit caps and safety limits.").foregroundColor(muted)
             if model.automation.current != nil { Text("A temporary rule currently overrides your saved settings.").foregroundColor(.orange) }
-            DisclosureGroup("Simulate competition") {
+            DisclosureGroup("Simulate Autopilot",isExpanded:$model.previewCompetition) {
                 VStack(alignment:.leading,spacing:10) {
-                    Text("Select the jobs to run together. This preview uses saved caps and roles. Live requests, foreground changes, safety limits and temporary rules are excluded.").foregroundColor(muted)
+                    Text("Select jobs to preview steady Autopilot reservations after the burst. This preview uses saved caps and roles. Live requests, foreground changes, safety limits and temporary rules are excluded.").foregroundColor(muted)
                     Picker("Resource",selection:$selection.cpu) {
                         Text("GPU").tag(false)
                         Text("CPU").tag(true)
