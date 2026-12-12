@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import Darwin
 
-enum UpdateError:Error { case invalid }
+enum UpdateError:Error { case invalid, rollbackFailed }
 
 enum SignedUpdate {
     static let team = "K5K2SPTZVV"
@@ -34,6 +34,13 @@ enum SignedUpdate {
         return data
     }
 
+    static func supports(_ minimum:String, on current:OperatingSystemVersion) -> Bool {
+        let fields = minimum.split(separator:".",omittingEmptySubsequences:false)
+        guard (1...3).contains(fields.count), fields.allSatisfy({ Int($0).map { $0 >= 0 } ?? false }) else { return false }
+        let v = fields.compactMap { Int($0) } + [0,0]
+        return (v[0],v[1],v[2]) <= (current.majorVersion,current.minorVersion,current.patchVersion)
+    }
+
     static func verify(_ app:URL, version:String, boost:Bool) throws {
         let requirement = "identifier \"local.gpucoordinator.app\" and anchor apple generic and certificate leaf[subject.OU] = " + team + " and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
         _ = try run("/usr/bin/codesign",["--verify","--strict","--deep","-R="+requirement,app.path])
@@ -44,9 +51,22 @@ enum SignedUpdate {
               plist["CFBundleShortVersionString"] as? String == version,
               plist["CFBundleIdentifier"] as? String == "local.gpucoordinator.app",
               let min = plist["LSMinimumSystemVersion"] as? String,
-              let major = Int(min.split(separator:".").first ?? ""), major <= ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
+              supports(min,on:ProcessInfo.processInfo.operatingSystemVersion),
               names.contains("GPUCoordinator"), names.count == (boost ? 2 : 1)
               else { throw UpdateError.invalid }
+    }
+
+    static func install(_ app:URL, candidate:URL, current:String, next:String, boost:Bool) throws {
+        guard next.compare(current,options:.numeric) == .orderedDescending else { throw UpdateError.invalid }
+        try verify(app,version:current,boost:boost)
+        try verify(candidate,version:next,boost:boost)
+        try exchange(app,candidate)
+        do {
+            try verify(app,version:next,boost:boost)
+        } catch {
+            guard (try? exchange(app,candidate)) != nil else { throw UpdateError.rollbackFailed }
+            throw error
+        }
     }
 
     // Extract only known regular files to fresh paths. Never let the archive choose a destination.

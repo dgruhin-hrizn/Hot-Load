@@ -17,6 +17,7 @@ import UniformTypeIdentifiers
     func discard() {
         if let pending { try? FileManager.default.removeItem(at:pending.directory) }
         pending = nil
+        if message.contains("installs on idle quit") { message = "" }
     }
     private var enabled:Bool {
         UserDefaults.standard.bool(forKey:"dailyUpdates") && UserDefaults.standard.bool(forKey:"signedUpdates")
@@ -31,9 +32,13 @@ import UniformTypeIdentifiers
               Checks.newer(pending.version,than:current) else { return }
         do {
             let candidate = pending.directory.appendingPathComponent("Hot Load.app")
-            try SignedUpdate.verify(app,version:current,boost:boost)
-            try SignedUpdate.verify(candidate,version:pending.version,boost:boost)
-            try SignedUpdate.exchange(app,candidate)
+            try SignedUpdate.install(app,candidate:candidate,current:current,next:pending.version,boost:boost)
+        } catch UpdateError.rollbackFailed {
+            self.pending = nil
+            let alert = NSAlert()
+            alert.messageText = "Hot Load couldn't restore the previous version."
+            alert.informativeText = "The previous app was preserved in " + pending.directory.path
+            alert.runModal()
         } catch { NSLog("Hot Load update deferred. Existing installation retained.") }
     }
     func check(manual:Bool = false) {
@@ -60,6 +65,7 @@ import UniformTypeIdentifiers
                 }
                 let release = try JSONDecoder().decode(Release.self,from:data)
                 let tag = release.tag_name
+                if let pending, tag != "v" + pending.version && tag != pending.version { discard() }
                 available = Checks.newer(tag,than:current)
                 message = available ? "Update available · " + tag : "No newer stable release"
                 if enabled && available && Bundle.main.bundleURL.path == "/Applications/Hot Load.app" {
@@ -119,7 +125,7 @@ struct Utilities:View {
                         control.login = SMAppService.mainApp.status
                     }
                 }
-                Toggle("Check GitHub daily",isOn:$daily).onChange(of:daily) { _,enabled in if enabled { updates.check() } }
+                Toggle("Check GitHub daily",isOn:$daily).onChange(of:daily) { _,enabled in if enabled { updates.check() } else { signedUpdates = false; updates.discard() } }
                 Button("Check now") { updates.check(manual:true) }.disabled(updates.checking)
                 if updates.available {
                     Link("View release",destination:URL(string:"https://github.com/dgruhin-hrizn/Hot-Load/releases/latest")!)
