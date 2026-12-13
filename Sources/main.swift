@@ -214,7 +214,7 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if args.contains("--setup") {
             controller.snap = Snapshot()
             let id = args.contains("--configured") ? "comfyui" : "ollama"
-            controller.installations[id] = Installation(label:"Installed",url:store.root)
+            controller.installations[id] = Installation(state:.open,url:store.root)
             view = NSHostingView(rootView:SetupAssistant(model:controller))
         } else {
             view = page == nil ? host.view : card

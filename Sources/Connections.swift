@@ -2,8 +2,12 @@ import AppKit
 import SwiftUI
 
 struct Installation {
-    let label:String
+    enum State:String {
+        case open = "Open", installed = "Installed", cli = "CLI installed"
+    }
+    let state:State
     let url:URL
+    var label:String { state.rawValue }
     static func find(_ id:String) -> Installation? {
         let names = ["blender":"Blender","omlx":"oMLX","ollama":"Ollama","lm-studio":"LM Studio","jan":"Jan",
                      "comfyui":"ComfyUI","draw-things":"Draw Things"]
@@ -12,7 +16,7 @@ struct Installation {
                 let url = base.appendingPathComponent(name + ".app")
                 if let bundle = Bundle(url:url), let identifier = bundle.bundleIdentifier {
                     let open = !NSRunningApplication.runningApplications(withBundleIdentifier:identifier).isEmpty
-                    return Installation(label:open ? "Open" : "Installed",url:url)
+                    return Installation(state:open ? .open : .installed,url:url)
                 }
             }
         }
@@ -20,7 +24,7 @@ struct Installation {
         if let tool = tools[id] {
             for base in ["/opt/homebrew/bin","/usr/local/bin"] {
                 let url = URL(fileURLWithPath:base).appendingPathComponent(tool)
-                if FileManager.default.isExecutableFile(atPath:url.path) { return Installation(label:"CLI installed",url:url) }
+                if FileManager.default.isExecutableFile(atPath:url.path) { return Installation(state:.cli,url:url) }
             }
         }
         return nil

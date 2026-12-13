@@ -10,14 +10,19 @@ struct SetupAssistant: View {
     @ObservedObject var model: Controller
     @StateObject private var selection = SetupSelection()
 
+    private var openApps:Set<String> {
+        Set(model.installations.compactMap { $0.value.state == .open ? $0.key : nil })
+    }
     private var choices: [Entry] {
-        SetupPlan.choices(model.engine.discovery.entries,installed:Set(model.installations.keys),
+        SetupPlan.choices(model.engine.discovery.entries,installed:Set(model.installations.keys),open:openApps,
                           policy:model.policy,snapshot:model.snap)
     }
 
     private func label(_ entry:Entry) -> String {
         var labels = [entry.name]
-        if let install = model.installations[entry.id] { labels.append(install.label) }
+        let evidence = SetupPlan.evidence(entry.id,installed:Set(model.installations.keys),open:openApps,
+                                          policy:model.policy,snapshot:model.snap)
+        if let label = evidence.label ?? model.installations[entry.id]?.label { labels.append(label) }
         if model.policy.apps.contains(where: { $0.id == entry.id }) { labels.append("Added") }
         return labels.joined(separator:" · ")
     }
@@ -29,7 +34,7 @@ struct SetupAssistant: View {
                 Spacer()
                 Button("Done") { model.setupOpen = false }.keyboardShortcut(.cancelAction)
             }
-            Text("Choose an app to see how it can participate. Browsing this list checks local installations without starting a server scan.").foregroundColor(muted)
+            Text("Connected workers appear first. Opening an app alone does not confirm it can be paced. Browsing starts no server scan.").foregroundColor(muted)
             if let entry = choices.first(where: { $0.id == selection.selected }) ?? choices.first {
                 Picker("Application",selection:Binding(get:{entry.id},set:{selection.selected = $0})) {
                     ForEach(choices) { item in Text(label(item)).tag(item.id) }
@@ -47,12 +52,27 @@ struct SetupAssistant: View {
                     .help("Run a read-only check while your jobs overlap.")
             }
         }.padding(24).frame(width:600)
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didLaunchApplicationNotification)) { _ in
+                if !preview { model.scanInstalled() }
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didTerminateApplicationNotification)) { _ in
+                if !preview { model.scanInstalled() }
+            }
             .background(Color(red:0.085,green:0.098,blue:0.13)).preferredColorScheme(.dark)
     }
 
     @ViewBuilder private func panel(_ plan:SetupPlan) -> some View {
         VStack(alignment:.leading,spacing:9) {
-            Text(plan.capability).font(.headline).foregroundColor(mint)
+            HStack {
+                Text(plan.capability).font(.headline).foregroundColor(model.snap.clients.contains(plan.entry.id) || model.snap.cpuTargets[plan.entry.id] != nil ? mint : .primary)
+                Spacer()
+                if let install = model.installations[plan.entry.id] {
+                    Text(install.label).font(.caption).foregroundColor(muted)
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([install.url])
+                    }.buttonStyle(.link).help("Reveal the detected app or command without launching it.")
+                }
+            }
             Text(plan.guidance).fixedSize(horizontal:false,vertical:true)
             if model.snap.mode == .off {
                 Text("Sharing is off. Choose a sharing mode on the dashboard to apply limits.").foregroundColor(.orange)

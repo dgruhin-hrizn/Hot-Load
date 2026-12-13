@@ -22,7 +22,7 @@ Hot Load was previously called GPU Coordinator. Existing settings and adapter co
 
 ## Set up sharing
 
-Open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
+Open **Dashboard → Overview → Set up sharing**. Choose an app. Connected workers appear first, followed by demand signals, ready adapters, detected servers, open apps and other installations. The assistant refreshes known installations when apps open or quit and keeps your selection. Choose **Show in Finder** to check which copy it found. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
 
 Review the proposed CPU and GPU priorities before selecting **Add**. **Undo add** restores the previous split while the assistant remains open, the priorities are unchanged and the new app has no active relay. Hot Load shows the loopback address when adding the app would enable automatic server checks. Browsing the list does not start a port scan or change your priorities. For an existing workload, use the relevant launcher, relay or adapter instructions. Choose **Open diagnostics** while two jobs overlap to check for real pauses.
 

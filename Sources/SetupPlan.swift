@@ -6,17 +6,33 @@ struct SetupPlan {
     let current: Policy
     let snapshot: Snapshot
 
-    // Rank by evidence, keeping catalog order within each group.
-    static func choices(_ entries:[Entry], installed:Set<String>, policy:Policy, snapshot:Snapshot) -> [Entry] {
-        let configured = Set(policy.apps.map(\.id))
-        let active = Set(snapshot.clients).union(snapshot.cpuTargets.keys).union(snapshot.targets.keys)
-        let found = installed.union(snapshot.detected)
-        func rank(_ id:String) -> Int {
-            if active.contains(id) { return 0 }
-            if found.contains(id) { return 1 }
-            return configured.contains(id) ? 2 : 3
+    // Process presence is a setup hint only. It never establishes demand.
+    enum Evidence:Int {
+        case worker, demand, ready, online, open, installed, added, unknown
+        var label:String? {
+            switch self {
+            case .worker: return "Worker connected"
+            case .demand: return "Demand only"
+            case .ready: return "Adapter ready"
+            case .online: return "Server online"
+            case .open: return "Open"
+            case .installed,.added,.unknown: return nil
+            }
         }
-        return entries.sorted { rank($0.id) < rank($1.id) }
+    }
+    static func evidence(_ id:String, installed:Set<String>, open:Set<String>, policy:Policy, snapshot:Snapshot) -> Evidence {
+        if snapshot.clients.contains(id) || snapshot.cpuTargets[id] != nil { return .worker }
+        if snapshot.targets[id] != nil { return .demand }
+        if snapshot.status[id] == "Adapter ready" { return .ready }
+        if snapshot.detected.contains(id) { return .online }
+        if open.contains(id) { return .open }
+        if installed.contains(id) { return .installed }
+        return policy.apps.contains(where:{ $0.id == id }) ? .added : .unknown
+    }
+    static func choices(_ entries:[Entry], installed:Set<String>, open:Set<String> = [], policy:Policy, snapshot:Snapshot) -> [Entry] {
+        entries.map { entry in
+            (entry,evidence(entry.id,installed:installed,open:open,policy:policy,snapshot:snapshot))
+        }.sorted { $0.1.rawValue < $1.1.rawValue }.map { $0.0 }
     }
 
     var configured: Workload? { current.apps.first { $0.id == entry.id } }

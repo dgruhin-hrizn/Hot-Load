@@ -11,6 +11,14 @@ func testSetupPlan(_ entries:[Entry]) {
     precondition(ordered[1].id == "comfyui")
     let active = Snapshot(targets:["omlx":50],cpuTargets:["omlx":70],clients:["omlx"])
     precondition(SetupPlan.choices(entries,installed:["ollama"],policy:policy,snapshot:active).first?.id == "omlx")
+    let signals = Snapshot(targets:["llama":50,"omlx":50],cpuTargets:["ffmpeg":100],clients:["omlx"],
+                           status:["comfyui":"Adapter ready"],detected:["jan","llama"])
+    let ranked = SetupPlan.choices(entries,installed:["ollama","lm-studio"],open:["lm-studio"],policy:policy,snapshot:signals)
+    precondition(Array(ranked.prefix(7).map(\.id)) == ["omlx","ffmpeg","llama","comfyui","jan","lm-studio","ollama"])
+    precondition(SetupPlan.evidence("lm-studio",installed:[],open:["lm-studio"],policy:policy,snapshot:idle) == .open)
+    precondition(SetupPlan.evidence("llama",installed:[],open:["llama"],policy:policy,snapshot:signals) == .demand)
+    precondition(SetupPlan.evidence("omlx",installed:[],open:["omlx"],policy:policy,snapshot:signals) == .worker)
+    precondition(SetupPlan.choices(entries,installed:["ollama","lm-studio"],open:[],policy:policy,snapshot:idle).first?.id == "ollama")
     for entry in entries {
         let plan = SetupPlan(entry:entry,current:policy,snapshot:idle)
         if policy.apps.contains(where:{ $0.id == entry.id }) {
