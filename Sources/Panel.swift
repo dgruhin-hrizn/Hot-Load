@@ -190,17 +190,7 @@ final class Controller: ObservableObject {
                 }
                 lastPoint = sampledAt
                 let fresh = recordSession(now,at:lastPoint)
-                var steps = [String:ActivityTimeline.Step]()
-                var chart = now
-                chart.rates.removeAll()
-                for point in fresh where point.time >= (timeline.started ?? sampledAt) {
-                    if point.metric == "tok/s" {
-                        chart.rates[point.app] = point.value
-                    } else {
-                        steps[point.app] = .init(seconds:point.value,estimated:point.metric == "s/it")
-                    }
-                }
-                timeline.sample(chart,cpu:cpuLoad,steps:steps,at:sampledAt)
+                timeline.sample(now,cpu:cpuLoad,readings:fresh,at:sampledAt)
                 sampleMemory()
                 logActivity(at:lastPoint)
                 objectWillChange.send()

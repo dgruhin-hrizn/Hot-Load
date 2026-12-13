@@ -56,6 +56,7 @@ struct ActivityTimeline {
         let references:[String:Double]
         let steps:[String:Step]
         let gap:Bool
+        let omittedEarlierReadings:Bool
     }
     private(set) var frames = [Frame]()
     private(set) var events = [Event]()
@@ -63,7 +64,8 @@ struct ActivityTimeline {
     private(set) var truncated:Date?
     private var previous = [Lane:Decision]()
     private var lastTick:Date?
-    private(set) var started:Date?
+    private var started:Date?
+    private var gpuWindowStart:Date?
     private var interrupted = false
     private var serial = 0
     mutating func interrupt() { interrupted = true }
@@ -103,11 +105,13 @@ struct ActivityTimeline {
             }
         }
         if gap {
+            gpuWindowStart = time
             previous.removeAll()
             append(time,nil,nil)
         }
         if current != previous {
             for key in Set(current.keys).union(previous.keys).sorted(by: Self.ordered) where current[key] != previous[key] {
+                if !key.cpu { gpuWindowStart = time }
                 append(time,key,current[key])
             }
             previous = current
@@ -128,7 +132,31 @@ struct ActivityTimeline {
             events.removeFirst(512)
         }
     }
-    mutating func sample(_ snap:Snapshot, cpu:Int?, steps:[String:Step], at time:Date) {
+    // Performance batches points for roughly a second. Only associate readings
+    // with a graph frame if the same GPU schedule was in effect throughout.
+    mutating func sample(_ snap:Snapshot, cpu:Int?, readings:[SessionPoint], at time:Date) {
+        var chart = snap
+        chart.rates = [:]
+        var references = [String:Double]()
+        var steps = [String:Step]()
+        var omitted = false
+        for point in readings where point.time >= (started ?? time) && point.time <= time {
+            if let boundary = gpuWindowStart, point.time < boundary {
+                omitted = true
+                continue
+            }
+            if point.metric == "tok/s" {
+                chart.rates[point.app] = point.value
+                references[point.app] = point.soloReference
+            } else {
+                steps[point.app] = Step(seconds:point.value,estimated:point.metric == "s/it")
+            }
+        }
+        chart.references = references
+        sample(chart,cpu:cpu,steps:steps,at:time,omitted:omitted)
+    }
+
+    mutating func sample(_ snap:Snapshot, cpu:Int?, steps:[String:Step], at time:Date, omitted:Bool = false) {
         let hardware = snap.cooling?.hardware
         var waits = [Lane:Double]()
         for (lane,d) in previous where !d.observing && d.percent < 100 && snap.mode != .off {
@@ -141,7 +169,7 @@ struct ActivityTimeline {
         frames.append(Frame(time:time,cpu:cpu,gpu:snap.load,temperature:hardware?.average,fans:hardware?.fans ?? [],
             decisions:previous,waits:waits,rates:snap.rates.filter { $0.value.isFinite && $0.value > 0 },
             references:(snap.references ?? [:]).filter { $0.value.isFinite && $0.value > 0 },
-            steps:steps.filter { $0.value.seconds.isFinite && $0.value.seconds > 0 },gap:gap))
+            steps:steps.filter { $0.value.seconds.isFinite && $0.value.seconds > 0 },gap:gap,omittedEarlierReadings:omitted))
         let cutoff = time.addingTimeInterval(-900)
         let expired = frames.prefix { $0.time < cutoff }.count
         frames.removeFirst(max(expired,frames.count-901))
@@ -167,6 +195,7 @@ struct ActivityTimeline {
         for f in frames {
             let rpm = f.fans.map(String.init).joined(separator:"/")
             lines.append("\(when(f.time)) · CPU \(value(f.cpu))% · GPU \(value(f.gpu))% · GPU average \(value(f.temperature)) °C · \(rpm.isEmpty ? "—" : rpm) RPM" + (f.gap ? " · gap before sample" : ""))
+            if f.omittedEarlierReadings { lines.append("Earlier performance readings omitted after a GPU change or sampling gap.") }
             for key in f.decisions.keys.sorted(by:Self.ordered) {
                 var text = "\(worker(key.id)) · \(key.resource) · " + f.decisions[key]!.label
                 if let wait = f.waits[key] { text += " · \(wait) ms recent pause" }

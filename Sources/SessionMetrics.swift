@@ -8,6 +8,7 @@ struct SessionPoint: Identifiable {
     let value: Double
     let metric: String
     var competing = false
+    var soloReference:Double?
 }
 
 /// The scheduler can see one report on many ticks, including across a change
@@ -30,20 +31,20 @@ struct SessionSamples {
         // No producer sample remains eligible beyond the three-second step TTL.
         stamps = stamps.filter { now.timeIntervalSince1970 - $0.value <= 3 }
         for (id,rate) in state.rates {
-            record(id,"tok/s",rate,rateStamps[id],now,state.targets.count > 1)
+            record(id,"tok/s",rate,rateStamps[id],now,state.targets.count > 1,reference:state.references?[id])
         }
         for (id,seconds) in state.stepSeconds ?? [:] {
             record(id,"s/step",seconds,state.stepTimestamps?[id],now,state.targets.count > 1)
         }
     }
 
-    private mutating func record(_ app:String,_ metric:String,_ value:Double,_ stamp:Double?,_ now:Date,_ competing:Bool) {
+    private mutating func record(_ app:String,_ metric:String,_ value:Double,_ stamp:Double?,_ now:Date,_ competing:Bool, reference:Double? = nil) {
         let key = Key(app:app,metric:metric)
         guard let stamp, stamp.isFinite, (0...3).contains(now.timeIntervalSince1970-stamp),
               stamp > (stamps[key] ?? -.infinity),
               value.isFinite, value > 0 else { return }
         stamps[key] = stamp
-        pending[key] = SessionPoint(time:now,app:app,value:value,metric:metric,competing:competing)
+        pending[key] = SessionPoint(time:now,app:app,value:value,metric:metric,competing:competing,soloReference:reference)
     }
 
     mutating func take() -> [SessionPoint] {

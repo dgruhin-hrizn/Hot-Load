@@ -256,6 +256,10 @@ struct ActivityPanel:View {
     private var inspector:some View {
         VStack(alignment:.leading,spacing:6) {
             if let frame = selected {
+                if frame.omittedEarlierReadings {
+                    Text("Some readings preceded a GPU change or sampling gap. See Performance for their original times.")
+                        .font(.callout).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+                }
                 if frame.decisions.isEmpty { Text("No active targets at this sample.").foregroundColor(muted) }
                 ForEach(frame.decisions.keys.sorted(by:ActivityTimeline.ordered),id:\.self) { key in
                     HStack {

@@ -32,6 +32,46 @@ func testActivityTimeline() throws {
     precondition(session.take().isEmpty)
     session.observe(reading,rateStamps:["omlx":base],at:epoch)
     precondition(session.take().map(\.metric) == ["tok/s"])
+    // Reproduce a change between a scheduler tick and the one-second graph.
+    // Performance keeps the old point. Activity cannot attach it to a new split.
+    var aligned = ActivityTimeline()
+    var source = SessionSamples()
+    var input = Snapshot(targets:["omlx":100],clients:["omlx"],rates:["omlx":120],
+                         stepTimestamps:["omlx":base],stepSeconds:["omlx":3],references:["omlx":150])
+    func observe(_ delta:Double) {
+        let date = epoch.addingTimeInterval(delta)
+        aligned.observe(input,policy:policy,at:date)
+        source.observe(input,rateStamps:["omlx":base+delta],at:date)
+    }
+    observe(0)
+    let earlier = source.take()
+    precondition(earlier.count == 2 && earlier.allSatisfy { !$0.competing })
+    input.targets = ["omlx":50,"comfyui":50]
+    aligned.observe(input,policy:policy,at:epoch.addingTimeInterval(0.5))
+    input.targets = ["omlx":100]
+    aligned.observe(input,policy:policy,at:epoch.addingTimeInterval(0.75))
+    aligned.sample(input,cpu:30,readings:earlier,at:epoch.addingTimeInterval(1))
+    let withheld = aligned.frames.last!
+    precondition(withheld.omittedEarlierReadings && withheld.rates.isEmpty && withheld.steps.isEmpty)
+    precondition(withheld.references.isEmpty && aligned.export.contains("Earlier performance readings omitted"))
+    precondition(!aligned.export.contains("120.0 tok/s"))
+    observe(1.25)
+    input.cpuTargets = ["comfyui":40]
+    input.references = ["omlx":999]
+    aligned.observe(input,policy:policy,at:epoch.addingTimeInterval(1.5))
+    aligned.sample(input,cpu:30,readings:source.take(),at:epoch.addingTimeInterval(2))
+    let kept = aligned.frames.last!
+    precondition(!kept.omittedEarlierReadings && kept.rates["omlx"] == 120 && kept.references["omlx"] == 150)
+    observe(2.25)
+    aligned.interrupt()
+    aligned.observe(input,policy:policy,at:epoch.addingTimeInterval(2.5))
+    aligned.sample(input,cpu:30,readings:source.take(),at:epoch.addingTimeInterval(3))
+    precondition(aligned.frames.last!.omittedEarlierReadings && aligned.frames.last!.rates.isEmpty)
+    aligned.clear()
+    aligned.observe(input,policy:policy,at:epoch.addingTimeInterval(4))
+    aligned.sample(input,cpu:30,readings:earlier,at:epoch.addingTimeInterval(4))
+    precondition(!aligned.frames.last!.omittedEarlierReadings && aligned.frames.last!.rates.isEmpty)
+    print("PASS Activity excludes pre-change readings, preserves CPU-only transitions and pairs original baselines")
     print("PASS distinct readings, unchanged rates, batched measurements and solo versus concurrent attribution")
     let gpu = ActivityTimeline.Lane(id:"comfyui",cpu:false)
     let cpu = ActivityTimeline.Lane(id:"comfyui",cpu:true)
