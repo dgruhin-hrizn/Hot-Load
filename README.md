@@ -20,6 +20,21 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
+## Did my worker actually pause?
+
+From a checkout, double-click [Check Hot Load.command](Tools/Check%20Hot%20Load.command) while your jobs overlap. With Python 3 installed, it samples the local coordinator for 15 seconds, saves a private HTML report in your home folder and opens it. The check does not contact servers or change settings. You can also run the following from the repository root.
+
+```sh
+python3 -I -B Tools/doctor.py --seconds 20 --show-ids --output check.html
+```
+
+Open check.html. The optional flag prints the mapping between worker numbers and workload IDs only in Terminal. The report omits names, IDs, timestamps, paths and prompts. Review the remaining activity patterns and timings before sharing.
+
+- **Demand only** means this workload can ask participating peers to yield. It cannot confirm pacing for itself.
+- **Limit unconfirmed** means a target is below 100% and no recent pause was reported. Check the adapter while work is sustained.
+- **Pause reported** confirms a recent measured wait. A sample can remain visible for two seconds. The counts describe sampled evidence, not distinct pauses or measured GPU utilization.
+- **Unknown** means a missing, invalid or stale heartbeat. Idle means there was a fresh heartbeat without an active target for that worker.
+
 ## What’s in development · 1.1.1
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
