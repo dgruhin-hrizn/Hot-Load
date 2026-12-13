@@ -93,8 +93,6 @@ final class Controller: ObservableObject {
     var base: [Workload]?
     var policyChecked = Date.distantPast
     var renderLog = RenderLog()
-    var acknowledged: Int?
-    var lastAck: Date?
     var lastStepStamps = [String:Double]()
     var lastLogStep: Date?
     var wasSharing: Bool?
@@ -173,6 +171,7 @@ final class Controller: ObservableObject {
             let now = try engine.tick(effective)
             let sampledAt = Date()
             timeline.observe(now,policy:effective,at:sampledAt)
+            renderLog.observeTarget(now,at:sampledAt)
             if pacingCheck.running { pacingCheck.record(now,policy:effective) }
             boost.tick(now,policy:thermal,settings:fanSettings)
             let snapshotChanged = now != snap
@@ -198,6 +197,7 @@ final class Controller: ObservableObject {
             if snapshotChanged || cpuLoad != previousCPU { onTick?(snap) }
         } catch {
             timeline.interrupt()
+            renderLog.observeTarget(nil,at:Date())
             if pacingCheck.running { pacingCheck.record(nil,policy:policy) }
             message = error.localizedDescription
         }

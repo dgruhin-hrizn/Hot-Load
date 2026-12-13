@@ -28,10 +28,6 @@ extension Controller {
             wasSharing = shared
         }
         renderLog.poll(now:now)
-        if !state.clients.contains("comfyui") || renderLog.acknowledgement == nil { acknowledged = nil; lastAck = renderLog.acknowledgement?.0 }
-        else if let change = renderLog.acknowledgement, change.0 > (lastAck ?? .distantPast) {
-            acknowledged = change.1; lastAck = change.0
-        }
         func append(_ id:String, _ value:Double, _ metric:String) {
             measurements.append(.init(time:now,app:id,value:value,metric:metric,competing:state.targets.count > 1))
         }
@@ -54,18 +50,20 @@ extension Controller {
     }
 
     func connection(_ app:Workload,cpu:Bool) -> String {
-        let target = (cpu ? snap.cpuTargets : snap.targets)[app.id]
-        let connected = cpu ? target != nil : snap.clients.contains(app.id)
-        if connected {
-            if let ms = (cpu ? snap.cpuPauseMS : snap.gpuPauseMS)?[app.id] {
-                return String(format:"Pause measured · %.1f ms",ms)
+        if let evidence = WorkerEvidence(snap,id:app.id,cpu:cpu) {
+            switch evidence {
+            case .demand: return "Watching only"
+            case .unrestricted: return "Connected · full speed"
+            case .pending(let target):
+                if !cpu && app.id == "comfyui" && renderLog.acknowledgedTarget == target {
+                    return "Adapter acknowledged \(target)%"
+                }
+                return "Connected · pause unconfirmed"
+            case .paused(_,let ms):
+                return "Pause measured · " + (ms < 0.1 ? "<0.1" : String(format:"%.1f",ms)) + " ms"
+            case .off,.awaitingTarget: return evidence.summary
             }
-            if !cpu && app.id == "comfyui", let acknowledged, acknowledged == target, acknowledged < 100 {
-                return "Adapter acknowledged \(acknowledged)%"
-            }
-            return target == 100 ? "Connected · full speed" : "Connected · pause unconfirmed"
         }
-        if !cpu && target != nil { return "Watching only" }
         if app.includedBundle != nil && snap.includedApps?.values.contains(app.id) != true { return "Closed · watching for launch" }
         if cpu { return "Waiting for CPU worker" }
         if snap.status[app.id] == "Adapter ready" { return "Connected · idle" }
@@ -84,7 +82,7 @@ extension Controller {
     func setRenderLog(_ path:String) {
         renderLog = RenderLog(); renderLog.path = path
         UserDefaults.standard.set(path,forKey:"renderLog")
-        lastAck = nil; lastLogStep = nil; acknowledged = nil
+        lastLogStep = nil
         renderLog.poll(now:Date()); objectWillChange.send()
     }
 }

@@ -11,42 +11,84 @@ struct RenderLog {
     private static let progress = try! NSRegularExpression(pattern: #"[0-9]+%\|[^\r\n]*?\|\s*([0-9]+)/([0-9]+)\s*\[([0-9:]+)<[^\]]*,\s*([0-9]+(?:\.[0-9]+)?)(s/it|it/s)\]"#)
     private(set) var step: (Date,Double)?
     private(set) var completedStep: (Date,Double)?
-    private(set) var acknowledgement: (Date,Int)?
+    private(set) var acknowledgedTarget:Int?
+    private var activeTarget:Int?
+    private var markerStart:off_t?
+    private var fragmentStart:off_t = 0
+    private var lastTick:Date?
+
+    // A percentage can recur in a different prompt or after a short release
+    // between log polls. Never reuse a line that began before this target.
+    mutating func observeTarget(_ snapshot:Snapshot?, at now:Date) {
+        guard !path.isEmpty else { return }
+        let gap = lastTick.map { !(0...2).contains(now.timeIntervalSince($0)) } ?? false
+        lastTick = now
+        let next = snapshot.flatMap { state -> Int? in
+            guard state.mode != .off, state.clients.contains("comfyui"),
+                  let target = state.targets["comfyui"], (1..<100).contains(target) else { return nil }
+            return target
+        }
+        guard next != activeTarget || gap else { return }
+        acknowledgedTarget = nil
+        activeTarget = next
+        markerStart = nil
+        guard next != nil else { return }
+        var info = stat()
+        if lstat(path,&info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_ino == inode {
+            markerStart = info.st_size
+        }
+    }
+
+    private mutating func invalidateLog() {
+        acknowledgedTarget = nil
+        markerStart = nil
+        inode = nil
+        fragment.removeAll()
+        previousProgress = nil
+        completedStep = nil
+        step = nil
+        lastPause = nil
+    }
     private(set) var lastPause: (Date,Double)?
     mutating func poll(now: Date) {
         guard !path.isEmpty else { return }
         let fd = open(path,O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-        guard fd >= 0 else { return }
+        guard fd >= 0 else { invalidateLog(); return }
         defer { close(fd) }
         var info = stat()
-        guard fstat(fd,&info) == 0, info.st_mode & S_IFMT == S_IFREG else { return }
-        if inode != info.st_ino || info.st_size < offset {
-            inode = info.st_ino; offset = info.st_size; fragment.removeAll()
-            previousProgress = nil; completedStep = nil; step = nil; acknowledgement = nil; lastPause = nil
+        guard fstat(fd,&info) == 0, info.st_mode & S_IFMT == S_IFREG else { invalidateLog(); return }
+        if inode != info.st_ino || info.st_size < offset || info.st_size - offset > 65536 {
+            invalidateLog()
+            inode = info.st_ino
+            offset = info.st_size
+            if activeTarget != nil { markerStart = offset }
             return
         }
+        // If the target changed while the path was unavailable, restart
+        // acknowledgement tracking at EOF without dropping progress lines.
+        if activeTarget != nil && markerStart == nil { markerStart = info.st_size }
         guard info.st_size > offset else { return }
-        if info.st_size - offset > 65536 {
-            offset = info.st_size; fragment.removeAll(); previousProgress = nil; completedStep = nil; step = nil; acknowledgement = nil
-            return
-        }
         var bytes = [UInt8](repeating:0,count:Int(info.st_size-offset))
         let n = pread(fd,&bytes,bytes.count,offset)
-        guard n > 0 else { return }
-        offset += off_t(n)
+        guard n > 0 else { invalidateLog(); return }
         for byte in bytes.prefix(n) {
             if byte == 10 || byte == 13 {
                 if !fragment.isEmpty { parse(String(decoding:fragment,as:UTF8.self),now:now); fragment.removeAll() }
-            } else if fragment.count < 8192 { fragment.append(byte) }
+            } else if fragment.count < 8192 {
+                if fragment.isEmpty { fragmentStart = offset }
+                fragment.append(byte)
+            }
+            offset += 1
         }
     }
     private mutating func parse(_ line:String, now:Date) {
         if let marker = line.range(of:"[oMLX Pacing] target=") {
-            if let value = Int(line[marker.upperBound...].prefix(while:{ $0.isNumber })) { acknowledgement = (now,value) }
+            let value = Int(line[marker.upperBound...].prefix(while:{ $0.isNumber }))
+            acknowledgedTarget = markerStart.map { fragmentStart >= $0 } == true && value == activeTarget ? value : nil
         }
         if line.contains("[oMLX Pacing]"), line.contains("s added pause"),
            let seconds = line.components(separatedBy:" bursts, ").last?.components(separatedBy:"s added pause").first.flatMap(Double.init) {
-            lastPause = (now,seconds); acknowledgement = nil
+            lastPause = (now,seconds); acknowledgedTarget = nil
         }
         let text = line as NSString
         guard let m = Self.progress.firstMatch(in:line,range:NSRange(location:0,length:text.length)),

@@ -210,7 +210,7 @@ A **priority** is the weight you configured. A **target** is the share of worker
 | **Connected · idle** | The adapter is ready. Start a job to see its active target. |
 | **Watching only** | The workload can reserve a share. Enforcement depends on a cooperating worker. |
 | **Connected · pause unconfirmed** | A worker is connected and has a limited target. A recent measured wait is still unavailable. |
-| **Adapter acknowledged 50%** | The connected ComfyUI adapter logged a target matching the coordinator’s current 50% request. |
+| **Adapter acknowledged 50%** | The connected ComfyUI adapter logged 50% during the current uninterrupted target. A change of target, disconnect or scheduling gap clears the acknowledgement. Only a reported wait confirms a pause. |
 | **Pause measured · 12 ms** | The adapter recently reported one completed 12-millisecond pacing wait. The ComfyUI end-of-prompt summary, when available, separately reports total seconds paused across the prompt. |
 | **Connected · full speed** | The current target is 100%. |
 
