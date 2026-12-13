@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 · December 13, 2026
+
+- Pacing diagnostics compare the last shared CPU or GPU target with the first uninterrupted solo sample. The report distinguishes full recovery, saved maximums, thermal limits and memory pressure.
+- When a check finds no limit, it explains whether scheduling was off, only demand appeared, workers ran separately, CPU and GPU work overlapped on different resources or workers stayed unrestricted during competition. The numbered export includes the same guidance.
+
 ## 1.3.2 · December 12, 2026
 
 - Python and Swift workers release limits on invalid snapshot files, avoid blocking on pipes and recover on the next valid refresh. Swift app integrations discard stale workload mappings.

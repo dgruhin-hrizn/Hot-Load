@@ -10,7 +10,7 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 **Free · MIT · Apple Silicon · macOS 14+**
 
-[Download Hot Load](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.2/Hot-Load-1.3.2-macOS-arm64.zip) · [Install or upgrade](#install-or-upgrade) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
+[Download Hot Load](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.3/Hot-Load-1.3.3-macOS-arm64.zip) · [Install or upgrade](#install-or-upgrade) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
 
 [![Tests](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml/badge.svg)](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml)
 
@@ -68,7 +68,7 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-### Did the target recover? · Development preview
+### Did the target recover?
 
 If the check finds no limits, the report explains what it saw. Scheduling may have been off, only demand signals may have appeared, or jobs may have used different resources. If workers shared a resource at 100%, review protection and automatic priority rules. The anonymous export includes the same guidance.
 
@@ -76,7 +76,12 @@ Start a pacing check while two jobs share the same resource. Keep one worker bus
 
 A saved maximum, thermal pacing or memory pressure can keep the solo target below 100%. Expand the period details for earlier transitions. Gaps, disconnected workers and switching scheduling off interrupt the comparison. The export includes relative times and target percentages without app names.
 
-## What’s new in 1.3.2
+## What’s new in 1.3.3
+
+- **Target recovery.** See what changed when competition ended, including whether a saved cap, heat or memory pressure kept a worker below 100%.
+- **Help when no limit appears.** The [pacing check](#did-my-worker-actually-pause) now suggests a next step based on the activity it captured. Both improvements appear in the numbered export.
+
+### Also included from 1.3.2
 
 - **Worker recovery.** Python and Swift adapters release limits if the coordinator snapshot is unreadable, invalid or stale. Swift app integrations also clear old workload mappings on idle.
 - **Splash pacing evidence.** The updated C++ gate checks heartbeat freshness and reports completed GPU waits under the shared `omlx` ID. Diagnostics cannot distinguish Splash from another worker using that ID. [Rebuild the integration](Docs/Adapters.md#comfyui-omlx-and-splash) to enable this in existing Splash builds. Updating Hot Load alone leaves external adapters unchanged.
@@ -85,7 +90,7 @@ A saved maximum, thermal pacing or memory pressure can keep the solo target belo
 
 **Upgrading from before 1.3.0?** One download replaces Standard and Fan Boost. The same app ships through GitHub and Homebrew. Your saved priorities, limits and fan preferences carry over. macOS keeps control of the fans until you explicitly start a session and approve the macOS prompt. [Review fan safety and recovery](Docs/Thermals.md#experimental-fan-boost).
 
-Coming from 1.0.0? The [1.3.2 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.2) also includes these opt-in features.
+Coming from 1.0.0? The [1.3.3 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.3) also includes these opt-in features.
 
 - **Autopilot** is selectable in the menu bar or dashboard. It gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Use Priorities for a saved split, Adaptive for token goals, or Off to pause scheduling.
 - **Applications** starts temporary loopback relays and installs removable CPU launchers for FFmpeg, Blender and HandBrakeCLI. A relay signals demand. It does not modify engines. The launchers wrap new CLI jobs only.
@@ -118,7 +123,7 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 
 ### Direct download
 
-[Download Hot Load 1.3.2 for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.2/Hot-Load-1.3.2-macOS-arm64.zip) · [Verify the signature and checksum](Docs/Verification.md)
+[Download Hot Load 1.3.3 for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.3/Hot-Load-1.3.3-macOS-arm64.zip) · [Verify the signature and checksum](Docs/Verification.md)
 
 Extract **Hot Load.app** into **Applications**, then open it from there. Look for the fan or chip in the menu bar.
 
