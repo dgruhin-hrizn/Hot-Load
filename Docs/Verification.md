@@ -1,6 +1,6 @@
-# Verify Hot Load 1.0.0
+# Verify Hot Load 1.2.1
 
-Check out v1.0.0 first. For local 1.0.0 archives, run ./Tools/verify_release.sh with the directory containing both ZIPs. Public download and attestation steps apply after publication. Both apps are signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. Both contain an app named Hot Load. Choose Standard unless you specifically want to try [experimental fan control](Thermals.md).
+From the [v1.2.1 checkout](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.2.1), run `./Tools/verify_release.sh` with the directory containing both app ZIPs. Both apps are signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. Both contain an app named Hot Load. Choose Standard unless you specifically want to try [experimental fan control](Thermals.md).
 
 ## Check the publisher on your Mac
 
@@ -20,7 +20,7 @@ Apple notarization is a software distribution check. It does not establish that 
 
 ## Check the archives and source
 
-The app ZIPs are signed builds packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.0.0/Docs/SignedDownloads.sha256) pin those exact ZIPs. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
+The app ZIPs are signed builds packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.2.1/Docs/SignedDownloads.sha256) pin those exact ZIPs. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
 
 The [tag workflow](../.github/workflows/release.yml) packages the tagged **source** and a **checksum manifest** containing both app hashes and the source hash. GitHub attests those two files. The workflow does not have the Apple signing key or build the signed binaries. The [post-release job](../.github/workflows/verify-downloads.yml) downloads the published apps to a GitHub-hosted Mac and checks them without launching either one.
 
@@ -29,7 +29,7 @@ For all files, use an empty directory and a current authenticated [GitHub CLI](h
 ```sh
 set -e
 repo=dgruhin-hrizn/Hot-Load
-v=1.0.0
+v=1.2.1
 gh release download "v$v" --repo "$repo" --pattern "Hot-Load-$v-*"
 for file in "Hot-Load-$v-source.zip" "Hot-Load-$v-SHA256SUMS.txt"; do
   gh attestation verify "$file" --repo "$repo" \

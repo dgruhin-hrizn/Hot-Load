@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.2.1 · development preview
+## 1.2.1 · December 12, 2026
+
+- Since 1.0.0, the setup assistant previews CPU and GPU priorities and explains adapter capabilities. Diagnostics shows whether each worker paused during each limited period.
+- Adaptive can learn a relative token goal from stable solo readings for the same engine, model and phase. Performance highlights sustained drops during overlap.
 
 - Adaptive checks GPU limits before transferring shares. A worker at its maximum can no longer inflate a different worker’s boost. Invalid rates clear the affected adjustment.
 - Learning a 65th model, engine and phase combination now evicts only the least recently reported combination. The 15-minute sample expiry still applies.
