@@ -7,10 +7,11 @@ struct Feedback {
     private var lastWall:Double?
     private var previousGroupThrough:Double?
     private var extras: [String:Int] = [:]
-    private var last = [String:(stamp:Double, tick:Double)]()
+    private var last = [String:(stamp:Double, tick:Double, context:String?, goal:Int)]()
 
     mutating func allocate(_ p: Policy, _ active: Set<String>, rates: [String:Double],
-                           stamps: [String:Double] = [:], now: Double, wall:Double? = nil) -> [String:Int] {
+                           stamps: [String:Double] = [:], contexts:[String:String] = [:],
+                           now: Double, wall:Double? = nil) -> [String:Int] {
         let base = p.targets(active)
         // Producer timestamps use wall time. Keep the cooldown on uptime.
         // A cached solo reading or one from different peers must not move
@@ -20,9 +21,15 @@ struct Feedback {
         if clockReset { previousGroupThrough = nil }
         else if active != participants { previousGroupThrough = lastWall }
         lastWall = timestamp
-        if clockReset || p != previous || active != participants {
+        // Learned goals can appear or disappear for one model while other
+        // workers continue. Reset their feedback only for shared policy changes.
+        var sharedPolicy = p
+        for i in sharedPolicy.apps.indices where sharedPolicy.apps[i].goal != nil {
+            sharedPolicy.apps[i].goal = nil
+        }
+        if clockReset || sharedPolicy != previous || active != participants {
             extras.removeAll()
-            previous = p
+            previous = sharedPolicy
             participants = active
             last.removeAll()
         }
@@ -39,9 +46,20 @@ struct Feedback {
         // once and keep independent cooldowns for asynchronous producers.
         for app in eligible {
             let stamp = stamps[app.id] ?? now
-            if let prior = last[app.id], stamp <= prior.stamp || now - prior.tick < 1 { continue }
-            last[app.id] = (stamp,now)
-            let ratio = rates[app.id]! / Double(app.goal!)
+            let context = contexts[app.id]
+            let goal = app.goal!
+            if let prior = last[app.id] {
+                // A new model or phase must not inherit a boost accumulated
+                // for the old one, even when their numeric goals match.
+                if context != prior.context || goal != prior.goal {
+                    extras[app.id] = nil
+                    guard stamp > prior.stamp else { continue }
+                } else if stamp <= prior.stamp || now - prior.tick < 1 {
+                    continue
+                }
+            }
+            last[app.id] = (stamp,now,context,goal)
+            let ratio = rates[app.id]! / Double(goal)
             let step = ratio < 0.92 ? 5 : ratio > 1.08 ? -5 : 0
             // Limit demand before taking points from peers. Redistributing
             // an impossible boost later can inflate an unrelated goal.

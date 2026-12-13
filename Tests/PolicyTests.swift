@@ -276,6 +276,33 @@ import Foundation
             precondition(gain(1.5,["omlx":99,"other":102]) == ["omlx":5,"other":10])
             precondition(gain(1.6,["omlx":101])["omlx"] == 10)
         }
+        do {
+            var controller = Feedback()
+            var group = p
+            group.add(Workload(id:"other",name:"Other",weight:20,source:.client,goal:100))
+            let active = both.union(["other"])
+            let base = group.targets(active)
+            func gains(_ now:Double,_ context:String?,_ rate:Double = 30) -> [Int] {
+                let result = controller.allocate(group,active,rates:["omlx":rate,"other":30],
+                    stamps:["omlx":100+now,"other":100+now],contexts:context.map { ["omlx":$0] } ?? [:],now:now)
+                precondition(result.values.reduce(0,+) == 100)
+                return ["omlx","other"].map { result[$0]! - base[$0]! }
+            }
+            precondition(gains(0,"model-a") == [5,5])
+            precondition(gains(1,"model-a") == [10,10])
+            // After its boost clears, the switched worker can donate to the peer.
+            let reset = gains(1.2,"model-b",100)
+            precondition(reset[0] <= 0 && reset[1] == 10)
+            precondition(gains(1.4,"model-b") == reset)
+            precondition(gains(2.5,"model-b") == [5,15])
+            let untagged = gains(2.6,nil,100)
+            precondition(untagged[0] <= 0 && untagged[1] == 15)
+            group.apps[1].goal = nil
+            precondition(gains(2.7,nil) == untagged)
+            group.apps[1].goal = 80
+            precondition(gains(2.8,"model-a") == [5,15])
+            print("PASS Adaptive context switches reset one worker without discarding peer feedback")
+        }
         func share(_ rate: Double, _ now: Double) -> Int {
             feedback.allocate(p,both,rates:["omlx":rate],now:now)["omlx"]!
         }

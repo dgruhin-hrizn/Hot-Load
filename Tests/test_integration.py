@@ -344,6 +344,22 @@ class Integration(unittest.TestCase):
                 worker.wait(timeout=3)
             self.wait(lambda s:s["targets"]=={"client":100})
 
+    def test_adaptive_context_switch_resets_only_the_old_boost(self):
+        self.start("Adaptive")
+        with Client("client",self.root) as worker, Client("ollama",self.root,"request"):
+            self.wait(lambda s:s["targets"] == {"client":50,"ollama":50})
+            worker.report(40,context="private-old-model")
+            self.wait(lambda s:s["targets"]["client"] == 55)
+            # The worker and manual goal stay connected across the phase switch.
+            worker.report(100,context="private-new-model")
+            current = self.wait(lambda s:s["rates"].get("client") == 100)
+            self.assertEqual(current["targets"], {"client":50,"ollama":50})
+            self.assertNotIn("private-new-model",json.dumps(current))
+            self.assertNotIn((self.root/"rate-client").read_text().split()[-1],json.dumps(current))
+            worker.report(35,context="private-third-model")
+            resumed = self.wait(lambda s:s["rates"].get("client") == 35)
+            self.assertEqual(resumed["targets"], {"client":55,"ollama":45})
+
     def test_relative(self):
         self.start("Adaptive")
         path = self.root/"policy.json"
