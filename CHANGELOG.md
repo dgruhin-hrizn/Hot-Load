@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 · December 12, 2026
+
+- Python and Swift workers release limits on invalid snapshot files, avoid blocking on pipes and recover on the next valid refresh. Swift app integrations discard stale workload mappings.
+- The Splash gate validates the snapshot heartbeat and reports completed GPU waits to Diagnostics. Cancelled waits and late wakeups do not inflate the measured pause. Existing Splash integrations need a rebuild.
+
 ## 1.3.1 · December 12, 2026
 
 - Test one configured connection from Diagnostics, Applications or Set up sharing. See the endpoint, test time and a specific fix for transport, HTTP, API and metrics failures. Live worker status and measured pauses remain separate from server reachability.
