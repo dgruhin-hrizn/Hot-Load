@@ -26,6 +26,20 @@ struct ActivityTimeline {
             return decision.label
         }
     }
+    // Graph samples are slower than scheduler ticks. Never attribute a wait
+    // from before this change or from a later, identical limit to this event.
+    func sampleTime(for event:Event) -> Date? {
+        guard let position = events.firstIndex(where:{ $0.id == event.id && $0.time == event.time }),
+              let frame = frames.first(where:{ $0.time >= event.time }),
+              frame.time.timeIntervalSince(event.time) <= 2 else { return nil }
+        for next in events.dropFirst(position + 1) {
+            if next.time > frame.time { break }
+            if next.lane == nil || next.lane == event.lane { return nil }
+        }
+        if let lane = event.lane, frame.decisions[lane] != event.decision { return nil }
+        return frame.time
+    }
+
     struct Step {
         let seconds:Double
         let estimated:Bool

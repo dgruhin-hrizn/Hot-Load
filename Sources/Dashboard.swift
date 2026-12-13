@@ -42,7 +42,7 @@ struct Dashboard:View {
                     .foregroundColor(.secondary).font(.caption)
             }.padding(18).frame(width:218).background(.white.opacity(0.035))
             Divider()
-            ScrollView {
+            ScrollViewReader { reader in ScrollView {
                 VStack(alignment:.leading,spacing:18) {
                     HStack {
                         Text(model.dashboardPage.rawValue).font(.system(size:27,weight:.bold))
@@ -73,7 +73,10 @@ struct Dashboard:View {
                         }
                         Button("Include installed apps…") { model.chooseIncludedApp() }
                         Connections(model:model)
-                    case .activity: ActivityPanel(model:model)
+                    case .activity:
+                        ActivityPanel(model:model) {
+                            reader.scrollTo(DashboardPage.activity,anchor:.top)
+                        }.id(DashboardPage.activity)
                     case .performance:
                         MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)
@@ -99,7 +102,7 @@ struct Dashboard:View {
                         Utilities(model:model)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(26)
-            }.id(model.dashboardPage)
+            } }.id(model.dashboardPage)
         }.frame(minWidth:1110,minHeight:625)
             .sheet(isPresented:$model.setupOpen) { SetupAssistant(model:model) }
             .background(Color(red:0.085,green:0.098,blue:0.13)).preferredColorScheme(.dark)

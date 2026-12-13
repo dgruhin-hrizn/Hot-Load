@@ -64,7 +64,7 @@ Open **Dashboard → Activity**. Start a render, send an inference request, then
 - **System** rows show machine-wide CPU and GPU load, GPU average temperature and each available fan speed. Dashes mean no reading was available.
 - **Worker** rows show CPU or GPU targets. A reservation means the app can ask participating workers to yield. These percentages do not measure physical core usage. Mint marks indicate a recent reported pause. The same wait can appear for two seconds.
 - **Performance** rows appear when the worker supplies rates or step times. Dots mark individual step reports. Estimated iteration times have their own row. A solo comparison appears only when Hot Load has learned a comparable baseline for that worker. Fan speeds and rates use independent scales.
-- **Scheduling changes** show target changes and their reasons. Select one to pin the nearest graph sample. Graphs sample about once per second. Brief changes between samples can appear only in the list. Up to 4,096 changes are retained.
+- **Scheduling changes** show target changes and their reasons. Select one to pin its exact time and see the first graph reading while the change applied. The inspector shows the delay in milliseconds. When a change ends before the next sample or a gap intervenes, the inspector keeps the event visible and leaves the readings blank. Up to 4,096 changes are retained.
 
 **Export** saves the entire retained timeline, up to 15 minutes, regardless of the selected view. Worker numbers replace names and IDs. Times are relative. Review activity patterns before sharing. **Clear** discards this timeline and starts fresh. The separate Performance history setting is unchanged.
 

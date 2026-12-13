@@ -51,6 +51,28 @@ func testActivityTimeline() throws {
     tick(0.25,sample:false)
     tick(1)
     precondition(trace.frames.count == 2 && trace.events.count == 5)
+    precondition(trace.sampleTime(for:trace.events[0]) == epoch)
+    let brief = trace.events.first { $0.lane == gpu && $0.decision?.percent == 50 }!
+    precondition(trace.sampleTime(for:brief) == nil)
+    let restored = trace.events.last { $0.lane == gpu }!
+    precondition(trace.sampleTime(for:restored) == epoch.addingTimeInterval(1))
+    let ended = trace.events.last { $0.lane == observer }!
+    precondition(trace.sampleTime(for:ended) == epoch.addingTimeInterval(1))
+    // A repeated target after a gap or a short release is a different limit.
+    var replay = trace
+    let eventTime = epoch.addingTimeInterval(1.125)
+    let limit = Snapshot(targets:["comfyui":40],clients:["comfyui"])
+    replay.observe(limit,policy:policy,at:eventTime)
+    let firstLimit = replay.events.last!
+    replay.observe(state,policy:policy,at:epoch.addingTimeInterval(1.25))
+    replay.observe(limit,policy:policy,at:epoch.addingTimeInterval(1.375))
+    let secondLimit = replay.events.last!
+    replay.interrupt()
+    replay.observe(limit,policy:policy,at:epoch.addingTimeInterval(1.5))
+    replay.sample(limit,cpu:12,steps:[:],at:epoch.addingTimeInterval(2))
+    precondition(replay.sampleTime(for:firstLimit) == nil && replay.sampleTime(for:secondLimit) == nil)
+    precondition(replay.sampleTime(for:replay.events.last!) == epoch.addingTimeInterval(2))
+    print("PASS event inspection ignores earlier samples, repeated limits and interrupted intervals")
     precondition(trace.events.filter { $0.lane == observer }.last?.label == "Activity ended")
     state.targets = ["comfyui":35,"omlx":100]
     state.cpuTargets = ["comfyui":70]

@@ -77,28 +77,51 @@ private struct ActivityWindow {
 private final class ActivityControls:ObservableObject {
     @Published var minutes = 5
     @Published var hover:Date?
-    @Published var pin:Date?
+    @Published var pin:Date? {
+        didSet { change = nil }
+    }
+    @Published var change:ActivityTimeline.Event?
+    func select(_ event:ActivityTimeline.Event) {
+        pin = event.time
+        change = event
+    }
     @Published var window = ActivityWindow()
     @Published var count = 6
-    init(_ data:ActivityTimeline) { window = ActivityWindow(data,minutes:5) }
+    init(_ data:ActivityTimeline) {
+        window = ActivityWindow(data,minutes:5)
+        if preview && args.contains("--results"), let event = data.events.last(where:{ $0.prior != nil }) {
+            select(event)
+        }
+    }
 }
 
 struct ActivityPanel:View {
     @ObservedObject var model:Controller
     @StateObject private var controls:ActivityControls
-    init(model:Controller) {
+    private let showInspector:()->Void
+    init(model:Controller,showInspector:@escaping ()->Void) {
+        self.showInspector = showInspector
         self.model = model
         _controls = StateObject(wrappedValue:ActivityControls(model.timeline))
     }
     private var data:ActivityTimeline { model.timeline }
     private var focus:Date { controls.pin ?? controls.hover ?? controls.window.end }
-    private var index:Int? { controls.window.nearest(focus) }
+    private var index:Int? {
+        if let change = controls.change {
+            guard let stamp = data.sampleTime(for:change) else { return nil }
+            return controls.window.frames.firstIndex { $0.time == stamp }
+        }
+        return controls.window.nearest(focus)
+    }
     private var selected:ActivityTimeline.Frame? { index.map { controls.window.frames[$0] } }
     private let left:CGFloat = 155
     private let right:CGFloat = 122
     private let height:CGFloat = 40
     private func refresh() {
         controls.window = ActivityWindow(data,minutes:controls.minutes)
+        if let change = controls.change, !data.events.contains(where:{ $0.id == change.id && $0.time == change.time }) {
+            controls.pin = nil
+        }
         if let hover = controls.hover, hover < controls.window.start || hover > controls.window.end { controls.hover = nil }
         if let pin = controls.pin, pin < controls.window.start || pin > controls.window.end { controls.pin = nil }
     }
@@ -122,6 +145,7 @@ struct ActivityPanel:View {
             if controls.window.frames.isEmpty {
                 Text("Waiting for the next scheduler sample…").foregroundColor(muted)
             } else {
+                if let change = controls.change { eventDetail(change) }
                 plot
                 inspector
                 changes
@@ -131,16 +155,39 @@ struct ActivityPanel:View {
         .onChange(of:controls.minutes) { controls.hover = nil; controls.pin = nil; refresh() }
     }
 
+    private func eventDetail(_ event:ActivityTimeline.Event) -> some View {
+        VStack(alignment:.leading,spacing:5) {
+            HStack {
+                Image(systemName:"pin.fill").foregroundColor(mint)
+                Text(event.time.formatted(.dateTime.hour().minute().second().secondFraction(.fractional(3))))
+                    .monospacedDigit()
+                if let lane = event.lane {
+                    Text((data.names[lane.id] ?? lane.id) + " · " + lane.resource).bold()
+                }
+                Text(event.label)
+            }
+            if let frame = selected {
+                let delay = Int((frame.time.timeIntervalSince(event.time)*1000).rounded())
+                Text(delay == 0 ? "Readings captured at this change." :
+                     "Readings captured \(delay) ms later, while this change still applied.")
+                    .font(.callout).foregroundColor(muted)
+            } else {
+                Text("This change fell between readings. No matching graph sample was recorded.")
+                    .font(.callout).foregroundColor(.orange)
+            }
+        }.surface(mint)
+    }
+
     private var plot:some View {
         let chart = controls.window
-        let xFraction = chart.position(focus)
+        let xFraction = chart.position(controls.change == nil ? focus : (selected?.time ?? focus))
         return VStack(alignment:.leading,spacing:7) {
             HStack {
                 Text("SYSTEM & WORKERS")
                 Spacer()
                 Text("Hover to inspect · Click to pin")
                 Spacer()
-                Text(focus.formatted(date:.omitted,time:.standard)).monospacedDigit()
+                Text((selected?.time ?? focus).formatted(date:.omitted,time:.standard)).monospacedDigit()
             }.font(.caption.bold()).foregroundColor(muted)
             let cursor = index
             ZStack {
@@ -227,7 +274,7 @@ struct ActivityPanel:View {
                         Text((data.names[id] ?? id) + String(format:" · %.1f tok/s · %.0f%% of learned solo rate",rate,100*rate/solo))
                     }
                 }
-            } else { Text("No sample here. Move to a recorded point.").foregroundColor(muted) }
+            } else if controls.change == nil { Text("No sample here. Move to a recorded point.").foregroundColor(muted) }
             Text("Worker percentages show targets or reservations. Recent waits can repeat for two seconds. Dashes mean no reading.").font(.caption).foregroundColor(muted)
         }
     }
@@ -240,12 +287,13 @@ struct ActivityPanel:View {
                 Spacer()
                 if events.count > controls.count { Button("Show more") { controls.count += 20 } }
             }
-            Text("Select a change to pin the nearest graph sample. Brief changes can fall between samples.").font(.caption).foregroundColor(muted)
+            Text("Select a change to inspect its target and the first matching reading.").font(.caption).foregroundColor(muted)
             if events.isEmpty { Text("No changes in this window.").foregroundColor(muted) }
             if let cutoff = data.truncated,cutoff >= controls.window.start { Text("Event limit reached. Earlier changes omitted.").foregroundColor(.orange) }
             ForEach(events.prefix(controls.count)) { event in
                 Button {
-                    controls.pin = event.time
+                    controls.select(event)
+                    showInspector()
                 } label: {
                     HStack {
                         Text(event.time.formatted(.dateTime.hour().minute().second().secondFraction(.fractional(3)))).monospacedDigit().foregroundColor(muted)
@@ -254,9 +302,9 @@ struct ActivityPanel:View {
                         }
                         Text(event.label)
                         Spacer()
-                        Image(systemName:"scope").foregroundColor(mint)
+                        Image(systemName:controls.change?.id == event.id ? "pin.fill" : "scope").foregroundColor(mint)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Pin the nearest graph sample. Brief decisions may fall between samples.")
+                }.buttonStyle(.plain).help("Show the exact change. Readings appear only if captured while the change applied.")
             }
         }.surface()
     }
