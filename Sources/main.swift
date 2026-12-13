@@ -173,8 +173,16 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         let card = NSHostingView(rootView:Dashboard(model:controller))
-        let view:NSView = page == nil ? host.view : card
-        let size = page == nil ? view.fittingSize : NSSize(width:1150,height:745)
+        let view:NSView
+        if args.contains("--setup") {
+            controller.snap = Snapshot()
+            let id = args.contains("--configured") ? "comfyui" : "ollama"
+            controller.installations[id] = Installation(label:"Installed",url:store.root)
+            view = NSHostingView(rootView:SetupAssistant(model:controller))
+        } else {
+            view = page == nil ? host.view : card
+        }
+        let size = page == nil || args.contains("--setup") ? view.fittingSize : NSSize(width:1150,height:745)
         let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
         window.contentView = view
         window.appearance = NSAppearance(named:.darkAqua)

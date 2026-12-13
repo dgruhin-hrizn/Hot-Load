@@ -20,6 +20,14 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
+## Set up sharing · development preview
+
+In the current source build, open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
+
+Review the proposed CPU and GPU priorities before selecting **Add**. Hot Load shows the loopback address when adding the app would enable automatic server checks. Browsing the list does not start a port scan or change your priorities. For an existing workload, use the relevant launcher, relay or adapter instructions. Choose **Open diagnostics** while two jobs overlap to check for real pauses.
+
+[Example setup with simulated installations](Docs/setup-sharing.png)
+
 ## Did my worker actually pause? · 1.1.3 preview
 
 Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.

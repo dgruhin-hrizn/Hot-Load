@@ -46,6 +46,12 @@ struct Dashboard:View {
                     HStack {
                         Text(model.dashboardPage.rawValue).font(.system(size:27,weight:.bold))
                         Spacer()
+                        if model.dashboardPage == .overview || model.dashboardPage == .applications {
+                            Button("Set up sharing…") {
+                                model.scanInstalled()
+                                model.setupOpen = true
+                            }.help("See detected apps, compare capabilities and preview priorities before adding an app.")
+                        }
                         if let rule = model.automation.current {
                             Button("Active rule · " + rule.preset.rawValue) { model.dashboardPage = .automation }
                         }
@@ -93,6 +99,7 @@ struct Dashboard:View {
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(26)
             }.id(model.dashboardPage)
         }.frame(minWidth:1110,minHeight:625)
+            .sheet(isPresented:$model.setupOpen) { SetupAssistant(model:model) }
             .background(Color(red:0.085,green:0.098,blue:0.13)).preferredColorScheme(.dark)
     }
 }

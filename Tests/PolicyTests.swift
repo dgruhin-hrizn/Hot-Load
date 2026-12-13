@@ -197,6 +197,7 @@ import Foundation
         precondition(Signal.metrics("invalid",kind:.llama) == nil)
         let entries = try! JSONDecoder().decode([Entry].self,from:Data(contentsOf:URL(fileURLWithPath:"Registry/engines.json")))
         precondition(entries.allSatisfy(\.valid) && Set(entries.map(\.id)).count == entries.count)
+        testSetupPlan(entries)
         print("PASS adaptive feedback, 1,010 multi-goal allocations, metrics, registry")
         print("PASS 1,111 allocation edits, active subsets, presets, removals, and detection")
     }

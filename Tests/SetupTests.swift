@@ -1,0 +1,39 @@
+import Foundation
+
+func testSetupPlan(_ entries:[Entry]) {
+    var policy = Policy()
+    policy.set("comfyui",75)
+    policy.set("omlx",65,cpu:true)
+    let original = policy
+    let idle = Snapshot()
+    let ordered = SetupPlan.choices(entries,installed:["ollama"],policy:policy,snapshot:idle)
+    precondition(ordered.first?.id == "ollama")
+    precondition(ordered[1].id == "comfyui")
+    let active = Snapshot(targets:["omlx":50],cpuTargets:["omlx":70],clients:["omlx"])
+    precondition(SetupPlan.choices(entries,installed:["ollama"],policy:policy,snapshot:active).first?.id == "omlx")
+    for entry in entries {
+        let plan = SetupPlan(entry:entry,current:policy,snapshot:idle)
+        if policy.apps.contains(where:{ $0.id == entry.id }) {
+            precondition(plan.preview == nil && plan.configured != nil)
+        } else {
+            var applied = policy
+            applied.add(entry.workload)
+            precondition(plan.preview == applied && applied.valid)
+        }
+        precondition(!plan.guidance.isEmpty && plan.capability == "No active worker")
+    }
+    precondition(policy == original)
+    let ollama = ordered[0]
+    let om = entries.first { $0.id == "omlx" }!
+    let relay = entries.first { $0.id == "jan" }!
+    let manual = entries.first { $0.id == "mlx-lm" }!
+    precondition(SetupPlan(entry:ollama,current:policy,snapshot:idle).checksPort)
+    precondition(SetupPlan(entry:relay,current:policy,snapshot:idle).checksPort)
+    precondition(!SetupPlan(entry:manual,current:policy,snapshot:idle).checksPort)
+    precondition(SetupPlan(entry:om,current:policy,snapshot:active).capability == "CPU and GPU workers connected")
+    let request = Snapshot(targets:["omlx":50])
+    precondition(SetupPlan(entry:om,current:policy,snapshot:request).capability == "Demand only")
+    for i in 0..<10 { policy.add(Workload(id:"job-\(i)",name:"Job",weight:1,source:.client)) }
+    precondition(policy.valid && SetupPlan(entry:ollama,current:policy,snapshot:idle).preview == nil)
+    print("PASS setup ranking, connection signals, registry guidance, port disclosures and CPU/GPU previews")
+}

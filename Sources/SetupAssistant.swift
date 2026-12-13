@@ -1,0 +1,118 @@
+import SwiftUI
+import AppKit
+
+private final class SetupSelection: ObservableObject {
+    @Published var selected = ""
+}
+
+struct SetupAssistant: View {
+    @ObservedObject var model: Controller
+    @StateObject private var selection = SetupSelection()
+
+    private var choices: [Entry] {
+        SetupPlan.choices(model.engine.discovery.entries,installed:Set(model.installations.keys),
+                          policy:model.policy,snapshot:model.snap)
+    }
+
+    private func label(_ entry:Entry) -> String {
+        var labels = [entry.name]
+        if let install = model.installations[entry.id] { labels.append(install.label) }
+        if model.policy.apps.contains(where: { $0.id == entry.id }) { labels.append("Added") }
+        return labels.joined(separator:" · ")
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:16) {
+            HStack {
+                Label("Set up sharing",systemImage:"slider.horizontal.3").font(.title2.bold())
+                Spacer()
+                Button("Done") { model.setupOpen = false }.keyboardShortcut(.cancelAction)
+            }
+            Text("Choose an app to see how it can participate. Browsing this list checks local installations without starting a server scan.").foregroundColor(muted)
+            if let entry = choices.first(where: { $0.id == selection.selected }) ?? choices.first {
+                Picker("Application",selection:Binding(get:{entry.id},set:{selection.selected = $0})) {
+                    ForEach(choices) { item in Text(label(item)).tag(item.id) }
+                }
+                .onAppear { if selection.selected.isEmpty { selection.selected = entry.id } }
+                panel(SetupPlan(entry:entry,current:model.policy,snapshot:model.snap))
+            } else {
+                Text("The engine library is unavailable. You can still include a desktop app in Applications.")
+            }
+            if !model.message.isEmpty { Text(model.message).foregroundColor(.orange) }
+            HStack {
+                Button("Refresh installations") { model.scanInstalled() }
+                Spacer()
+                Button("Open diagnostics") { model.setupOpen = false; model.dashboardPage = .diagnostics }
+                    .help("Run a read-only check while your jobs overlap.")
+            }
+        }.padding(24).frame(width:600)
+            .background(Color(red:0.085,green:0.098,blue:0.13)).preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private func panel(_ plan:SetupPlan) -> some View {
+        VStack(alignment:.leading,spacing:9) {
+            Text(plan.capability).font(.headline).foregroundColor(mint)
+            Text(plan.guidance).fixedSize(horizontal:false,vertical:true)
+            if model.snap.mode == .off {
+                Text("Sharing is off. Choose a sharing mode on the dashboard to apply limits.").foregroundColor(.orange)
+            }
+            if let url = Bundle.main.url(forResource:"Adapters",withExtension:"md") {
+                Button("Read adapter instructions") {
+                    NSWorkspace.shared.open([url],withApplicationAt:URL(fileURLWithPath:"/System/Applications/TextEdit.app"),configuration:NSWorkspace.OpenConfiguration())
+                }.buttonStyle(.link)
+            }
+        }.surface()
+        if let app = plan.configured {
+            VStack(alignment:.leading,spacing:9) {
+                Text("Added to Hot Load").font(.headline)
+                Text("Saved priorities · CPU \(app.cpuShare)% · GPU \(app.weight)%").monospacedDigit()
+                if let port = app.port {
+                    Text("Server · 127.0.0.1:\(String(port))").monospacedDigit().foregroundColor(muted)
+                }
+                if let base = Bundle.main.resourceURL, let launcher = Launcher(app.id,store:model.store,resources:base) {
+                    LauncherControls(model:model,launcher:launcher)
+                }
+                if app.port != nil {
+                    RelayControls(model:model,app:app)
+                    Button("Change port…") { model.editNumber(app,port:true) }
+                        .disabled(model.relays[app.id] != nil)
+                }
+                if app.id == "omlx" {
+                    Button(app.source == .generation ? "Stop observing" : "Observe oMLX…") { model.toggleObservation(app) }
+                }
+                if let message = model.checks[app.id] { Text(message).foregroundColor(muted) }
+                Button("Review priorities") { model.setupOpen = false; model.dashboardPage = .applications }
+            }
+        } else if let preview = plan.preview {
+            VStack(alignment:.leading,spacing:8) {
+                Text("Preview saved priorities").font(.headline)
+                Text("Adding an app rebalances both sets of priorities. Only busy workers share time.").foregroundColor(muted)
+                ScrollView {
+                    Grid(alignment:.leading,horizontalSpacing:18,verticalSpacing:5) {
+                        GridRow { Text("Application"); Text("CPU"); Text("GPU") }.foregroundColor(muted)
+                        ForEach(preview.apps) { app in
+                            let old = plan.current.apps.first { $0.id == app.id }
+                            GridRow {
+                                Text(app.name).lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+                                Text(change(old?.cpuShare,app.cpuShare))
+                                Text(change(old?.weight,app.weight))
+                            }.foregroundColor(old == nil ? mint : .primary)
+                        }
+                    }.monospacedDigit().padding(.trailing,12)
+                }.frame(height:min(190,CGFloat(preview.apps.count+1)*24))
+                if plan.checksPort, let port = plan.entry.port {
+                    Text("Adding this server enables checks at 127.0.0.1:\(String(port)). Only add a service you trust.").foregroundColor(.orange)
+                }
+                Button("Add " + plan.entry.name) { model.update { $0.add(plan.entry.workload) } }
+                    .buttonStyle(.borderedProminent)
+                    .help("Apply the priorities above. No launcher or relay starts automatically.")
+            }
+        } else {
+            Text("Hot Load supports up to 12 workloads. Remove one in Applications to make room.")
+        }
+    }
+
+    private func change(_ old:Int?,_ new:Int) -> String {
+        old.map { "\($0)% → \(new)%" } ?? "New · \(new)%"
+    }
+}

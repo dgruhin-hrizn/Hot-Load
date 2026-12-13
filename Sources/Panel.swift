@@ -11,6 +11,7 @@ enum MainTab: String, CaseIterable {
 }
 
 final class Controller: ObservableObject {
+    @Published var setupOpen = false
     @Published var dashboardPage = DashboardPage.overview
     var openDashboard: (() -> Void)?
     @Published var previewCompetition = false
