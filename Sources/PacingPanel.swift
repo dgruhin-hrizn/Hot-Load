@@ -78,8 +78,9 @@ struct PacingPanel: View {
                         systemImage:"exclamationmark.circle").foregroundColor(.orange)
                 } else if !periods.isEmpty {
                     Label("Every limited period included a reported pause.",systemImage:"checkmark.circle.fill").foregroundColor(mint)
-                } else {
-                    Label("No pacing limit was requested. Try running two jobs together with sharing enabled.",systemImage:"info.circle").foregroundColor(muted)
+                } else if let reason = check.noLimit {
+                    Label(reason.rawValue,systemImage:"info.circle").foregroundColor(muted)
+                        .fixedSize(horizontal:false,vertical:true)
                 }
             }
             HStack(spacing:14) {

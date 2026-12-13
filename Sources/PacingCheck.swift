@@ -33,6 +33,7 @@ struct PacingCheck {
         var target: Int?
         var reason = ""
         var pause: Double?
+        var schedulingOff = false
         var startsPeriod = false
         var sharedLimit = false
         var recovery: Recovery?
@@ -192,16 +193,48 @@ struct PacingCheck {
                     else { outcome = .limited }
                     sample.recovery = Recovery(id:index,shared:prior,solo:target,outcome:outcome)
                 }
+                sample.schedulingOff = snap.mode == .off
                 frame[key] = sample
             }
         }
         frames.append(frame)
     }
 
+    enum NoLimit: String {
+        case off = "Scheduling was off during activity. Choose Priorities, Autopilot or Adaptive and run the check again."
+        case demand = "Only demand signals appeared with scheduling on. Start a worker with a pacing adapter alongside the requesting app."
+        case separate = "CPU and GPU activity overlapped on different resources. Run two jobs that share the same resource."
+        case solo = "No worker shared a resource during the check. Keep a worker running while you start a second job on the same resource."
+        case unrestricted = "Jobs shared a resource but workers stayed at 100%. Check app protection and Autopilot."
+    }
+
+    // Use the captured mode, never the current settings. Demand can compete
+    // with a worker, but two demand signals alone cannot demonstrate pacing.
+    var noLimit: NoLimit? {
+        var activity = false, enabled = false, worker = false, separate = false, shared = false
+        for case let frame? in frames where !frame.isEmpty {
+            activity = true
+            guard frame.values.first?.schedulingOff == false else { continue }
+            enabled = true
+            for (key,sample) in frame where sample.evidence != .observed {
+                guard sample.evidence == .free else { return nil }
+                worker = true
+                if frame.count > 1 { separate = true }
+                if frame.keys.contains(where: { $0.cpu == key.cpu && $0 != key }) { shared = true }
+            }
+        }
+        guard activity else { return nil }
+        if !enabled { return .off }
+        if !worker { return .demand }
+        if shared { return .unrestricted }
+        return separate ? .separate : .solo
+    }
+
     // Include only fixed labels, numeric evidence and capture-relative positions.
     var anonymousText: String {
         var lines = ["Hot Load · Pacing check", "\(frames.count) samples at 4 Hz · \(gaps) unavailable",
                      "Recent waits can appear for two seconds. Samples do not count distinct pauses."]
+        if let noLimit { lines.append(noLimit.rawValue) }
         var numbers = [String:Int]()
         for row in rows {
             if numbers[row.id.id] == nil { numbers[row.id.id] = numbers.count+1 }

@@ -70,6 +70,8 @@ Hover over a timeline to see the target, reason and recent wait at that moment. 
 
 ### Did the target recover? · Development preview
 
+If the check finds no limits, the report explains what it saw. Scheduling may have been off, only demand signals may have appeared, or jobs may have used different resources. If workers shared a resource at 100%, review protection and automatic priority rules. The anonymous export includes the same guidance.
+
 Start a pacing check while two jobs share the same resource. Keep one worker busy after the other job finishes. The finished report compares the last shared target with the first solo target, separately for CPU and GPU. For example, **40% shared → 100% solo** means Hot Load lifted the limit. It does not guarantee a change in throughput.
 
 A saved maximum, thermal pacing or memory pressure can keep the solo target below 100%. Expand the period details for earlier transitions. Gaps, disconnected workers and switching scheduling off interrupt the comparison. The export includes relative times and target percentages without app names.
