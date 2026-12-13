@@ -5,7 +5,7 @@
 <key>CFBundleIdentifier</key><string>local.gpucoordinator.app</string>
 <key>CFBundleName</key><string>Hot Load</string>
 <key>CFBundleShortVersionString</key><string>1.4.0</string>
-<key>CFBundleVersion</key><string>31</string>
+<key>CFBundleVersion</key><string>32</string>
 <key>CFBundleDisplayName</key><string>Hot Load</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
