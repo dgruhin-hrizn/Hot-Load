@@ -288,11 +288,11 @@ python3 Tools/benchmark.py /path/to/llama-server /path/to/test.gguf
 
 You can help even if you don’t write Swift. [Report a workload pair](https://github.com/dgruhin-hrizn/Hot-Load/issues/new/choose) with the interactive speed and background progress you saw with pacing off and on. Please use generic workload descriptions and omit prompts, files, credentials and private machine details.
 
-If you maintain an engine, start by signaling when a request is active. If you also control its GPU submission loop, the [Python, Swift, C++ and Rust examples](Docs/Protocol.md#client-examples) show where to yield. The [contributor guide](CONTRIBUTING.md) includes a model-free test, a map of the code and specific experiments that would help improve the scheduler.
+If you maintain an engine, start by signaling when a request is active. If you also control its GPU submission loop, the [Python, Swift, C++ and Rust examples](Docs/Protocol.md#client-examples) show where to yield. The [Go SDK](Adapters/Go/) supports streaming HTTP clients, server handlers and CPU or GPU workers. The [contributor guide](CONTRIBUTING.md) includes a model-free test, a map of the code and specific experiments that would help improve the scheduler.
 
 ## Tests and privacy
 
-Run `./test.sh` with Python 3.10+, Swift and clang++. The Rust test runs when Cargo and rustc 1.89+ are available. Tests use isolated directories, fake local servers and synthetic work. No installed model or running inference engine is needed.
+Run `./test.sh` with Python 3.10+, Swift and clang++. Go 1.21+ enables Go adapter checks. The Rust test runs when Cargo and rustc 1.89+ are available. Tests use isolated directories, fake local servers and synthetic work. No installed model or running inference engine is needed.
 
 A fresh install uses local SDK signals. Adding a server enables loopback checks. Scanning other library entries is optional. An upgrade keeps existing observers. The oMLX observer can read a local API key. The optional relay sees request bodies and authentication headers in memory. Only use trusted ports and software on this Mac.
 

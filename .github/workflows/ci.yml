@@ -19,6 +19,7 @@ jobs:
           test "$(uname -m)" = arm64
           swiftc --version
           python3 --version
+          go version
           cargo --version
           rustc --version
       - name: Build and test the standard app, SDKs, local servers and simulated fans

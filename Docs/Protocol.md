@@ -36,6 +36,8 @@ Hold each lease with `begin()` and `idle()` on its own worker while that resourc
 
 ## Client examples
 
+[Go examples](../Adapters/Go/) cover CPU and GPU leases, cancellation, streaming requests and demand-only server middleware.
+
 Python uses only the standard library. From a checkout with `Adapters` on the module path, wrap real work like this.
 
 ```python

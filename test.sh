@@ -24,3 +24,12 @@ fi
 python3 Tools/check_adapter.py -- python3 Adapters/example_worker.py
 python3 Tools/check_adapter.py --cpu -- python3 Adapters/example_worker.py
 python3 Tools/stress.py --cycles 24
+
+if command -v go >/dev/null; then
+    export HOT_LOAD_TEST_BINARY="$PWD/build/Hot Load.app/Contents/MacOS/GPUCoordinator"
+    (cd Adapters/Go && go vet ./... && go test -count=1 -race ./... && go build -o ../../build/go-probe ./cmd/probe)
+    python3 Tools/check_adapter.py -- build/go-probe
+    python3 Tools/check_adapter.py --cpu -- build/go-probe
+else
+    echo "Go tests skipped. Install Go 1.21+ to run them."
+fi
