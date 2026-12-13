@@ -16,6 +16,7 @@ struct PacingCheck {
         var target: Int?
         var reason = ""
         var pause: Double?
+        var startsPeriod = false
         var detail: String {
             var parts = [evidence.rawValue]
             if let target { parts.append("\(target)% " + (evidence == .observed ? "reservation" : "target")) }
@@ -24,12 +25,35 @@ struct PacingCheck {
             return parts.joined(separator:" · ")
         }
     }
+    struct Period: Identifiable {
+        let id: Int
+        var end: Int
+        var lowest: Int
+        var confirmed: Bool
+        var label: String {
+            let time = String(format:"%.2f–%.2f s",Double(id)/4,Double(end)/4)
+            return "\(time) · lowest target \(lowest)%"
+        }
+    }
     struct Row: Identifiable {
         let id: Key
         let name: String
         let samples: [Sample]
         var last: Sample { samples.last ?? Sample(evidence:.idle) }
         var limited: [Sample] { samples.filter { $0.evidence == .paused || $0.evidence == .pending } }
+        var periods: [Period] {
+            var result = [Period]()
+            for (i,s) in samples.enumerated() {
+                guard let target = s.target, s.evidence == .paused || s.evidence == .pending else { continue }
+                if !s.startsPeriod, let last = result.last, last.end == i {
+                    result[result.count-1] = Period(id:last.id,end:i+1,lowest:min(last.lowest,target),
+                                                    confirmed:last.confirmed || s.evidence == .paused)
+                } else {
+                    result.append(Period(id:i,end:i+1,lowest:target,confirmed:s.evidence == .paused))
+                }
+            }
+            return result
+        }
         var summary: String {
             let limits = limited
             if let minimum = limits.compactMap(\.target).min() {
@@ -49,6 +73,7 @@ struct PacingCheck {
     private var names = [String:String]()
     private var order = [Key]()
     private var start = Date.distantPast
+    private var continuous = Set<Key>()
     var progress: Double { Double(frames.count) / Double(max(1,slots)) }
     var gaps: Int { frames.filter { $0 == nil }.count }
     var rows: [Row] {
@@ -73,6 +98,13 @@ struct PacingCheck {
         let elapsed = now.timeIntervalSince(start)
         guard elapsed >= 0 else { stop(); return }
         let index = Int(min(Double(slots),elapsed*4))
+        // Ticks arrive twice as often as displayed samples. Notice a brief
+        // release between samples so two independent limits never merge.
+        continuous = continuous.filter { key in
+            guard let snap, snap.mode != .off else { return false }
+            if !key.cpu && !snap.clients.contains(key.id) { return false }
+            return ((key.cpu ? snap.cpuTargets : snap.targets)[key.id] ?? 100) < 100
+        }
         guard index >= frames.count else { return }
         while frames.count < index { frames.append(nil) }
         if index == slots { stop(); return }
@@ -103,7 +135,8 @@ struct PacingCheck {
                     let wait = (cpu ? snap.cpuPauseMS : snap.gpuPauseMS)?[app.id]
                     let pause = wait.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
                     sample = Sample(evidence:pause == nil ? .pending : .paused,target:target,
-                                    reason:reasons.joined(separator:" · "),pause:pause)
+                                    reason:reasons.joined(separator:" · "),pause:pause,
+                                    startsPeriod:continuous.insert(key).inserted)
                 }
                 frame[key] = sample
             }
@@ -119,6 +152,9 @@ struct PacingCheck {
         for row in rows {
             if numbers[row.id.id] == nil { numbers[row.id.id] = numbers.count+1 }
             lines.append("\nWorker \(numbers[row.id.id]!) · \(row.id.resource) · \(row.summary)")
+            for period in row.periods {
+                lines.append(period.label + (period.confirmed ? " · Pause reported" : " · Unconfirmed"))
+            }
             for (index,s) in row.samples.enumerated() {
                 var line = String(format:"%.2fs · ",Double(index)/4) + s.evidence.rawValue
                 if let p = s.target { line += " · \(p)%" }

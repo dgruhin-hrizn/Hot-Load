@@ -45,7 +45,7 @@ def serve(allow=False, root=ROOT):
                     if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
                         version = "2025-06-18"
                     result = dict(protocolVersion=version, capabilities={"tools":{}},
-                                  serverInfo=dict(name="hot-load", version="1.1.2"))
+                                  serverInfo=dict(name="hot-load", version="1.1.3"))
                     ready = True
                 elif method == "ping":
                     result = {}

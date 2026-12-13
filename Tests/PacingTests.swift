@@ -81,5 +81,42 @@ func testPacingCheck() throws {
     check.stop()
     check.record(mixed,policy:policy,now:start.addingTimeInterval(1))
     precondition(check.gaps == 1 && check.frames.count == 1)
+    // A report early in a trace must not turn later unconfirmed periods green.
+    check.begin(seconds:15,now:start)
+    func tick(_ time:Double, _ sample:Snapshot?) {
+        check.record(sample,policy:policy,now:start.addingTimeInterval(time))
+    }
+    var active = Snapshot(targets:["comfyui":40],cpuTargets:["comfyui":35],clients:["comfyui"])
+    active.gpuPauseMS = ["comfyui":1.5]
+    active.cpuPauseMS = ["comfyui":2.0]
+    tick(0,active)
+    active.gpuPauseMS = nil
+    active.cpuPauseMS = nil
+    active.targets["comfyui"] = 25
+    tick(0.25,active)
+    active.targets["comfyui"] = 100
+    tick(0.375,active) // shorter than one display sample
+    active.targets["comfyui"] = 40
+    tick(0.5,active)
+    tick(0.75,active)
+    let periods = check.rows[0].periods
+    precondition(periods.map(\.confirmed) == [true,false])
+    precondition(periods.map(\.lowest) == [25,40])
+    precondition(periods.map(\.id) == [0,2] && periods.map(\.end) == [2,4])
+    precondition(check.rows[1].periods.map(\.confirmed) == [true])
+    tick(1,nil)
+    tick(1.25,active)
+    active.clients = []
+    tick(1.5,active)
+    active.clients = ["comfyui"]
+    tick(1.75,active)
+    precondition(check.rows[0].periods.map(\.confirmed) == [true,false,false,false])
+    precondition(check.rows[1].periods.map(\.confirmed) == [true,false])
+    precondition(check.anonymousText.contains("0.50–1.00 s · lowest target 40% · Unconfirmed"))
+    precondition(!check.anonymousText.contains("Private"))
+    check.begin(seconds:15,now:start)
+    tick(0,active)
+    precondition(check.rows[0].periods.map(\.confirmed) == [false])
+    print("PASS separate limits, short releases, adaptive changes, gaps and independent CPU/GPU evidence")
     print("PASS native diagnostics, isolated live waits, CPU/GPU separation, redaction, gaps, stop and reset")
 }

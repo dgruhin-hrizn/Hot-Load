@@ -55,6 +55,48 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Client("../escape",self.root)
 
+    def test_pause_evidence_must_restart_after_off(self):
+        row = dict(id="worker", name="Test", source="client", weight=100, cpuMax=50, gpuMax=40)
+
+        def set_mode(mode):
+            self.write("policy.json", dict(mode=mode, apps=[row]))
+
+        def wait(mode, reported=False):
+            for _ in range(100):
+                try:
+                    state = json.loads((self.root / "state.json").read_bytes())
+                except FileNotFoundError:
+                    state = {}
+                if state.get("mode") == mode and "worker" in state["targets"] and "worker" in state["cpuTargets"]:
+                    evidence = tuple(state.get(key, {}).get("worker") for key in ("gpuPauseMS", "cpuPauseMS"))
+                    if not reported:
+                        self.assertEqual(evidence, (None, None))
+                        return
+                    if all(evidence):
+                        return
+                time.sleep(.03)
+            self.fail(f"Missing {mode} state with reported={reported}")
+
+        set_mode("Auto")
+        with Client("worker", self.root) as gpu, Client("worker", self.root, role="cpu") as cpu:
+            with subprocess.Popen([BINARY, "--serve", "--test-directory", self.root]) as proc:
+                try:
+                    wait("Auto")
+                    gpu.rest(.01)
+                    cpu.rest(.01)
+                    wait("Auto", reported=True)
+                    set_mode("Off")
+                    wait("Off")
+                    set_mode("Auto")
+                    wait("Auto")
+                    # Let the clients' half-second telemetry cooldown expire.
+                    time.sleep(.55)
+                    gpu.rest(.01)
+                    cpu.rest(.01)
+                    wait("Auto", reported=True)
+                finally:
+                    proc.terminate()
+
     def test_separate_resources(self):
         proc = subprocess.Popen([BINARY, "--serve", "--test-directory", self.root])
         def wait_for(cpu, gpu):

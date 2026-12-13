@@ -20,7 +20,7 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
-## Did my worker actually pause? · 1.1.2 preview
+## Did my worker actually pause? · 1.1.3 preview
 
 Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.
 
@@ -31,9 +31,11 @@ Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. 
 - **Demand only** means this app can ask participating peers to yield. The signal cannot confirm pacing for the app itself.
 - **Unrestricted** means no pause was requested. **Idle** means there was no active target. **No data** marks a missed scheduler sample.
 
+Select **Period details** or the orange **unconfirmed** count to see each stretch of limited work. Each row shows start and end times relative to the check, the lowest target, and whether the adapter reported a pause. A return to full speed, idle time, a lost connection or a data gap separates periods. Adjustments below 100% stay together. CPU and GPU are assessed separately. Short jobs may end before an adapter reports.
+
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s in development · 1.1.2
+## What’s in development · 1.1.3
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
 

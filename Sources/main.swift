@@ -165,9 +165,9 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             controller.pacingCheck.begin(seconds:15,now:start)
             for i in 0...60 {
                 var snap = Snapshot(targets:["comfyui":100],clients:["comfyui"])
-                if (10..<52).contains(i) {
+                if (10..<32).contains(i) || (40..<52).contains(i) {
                     snap.targets = ["comfyui":40,"omlx":60]
-                    if i > 12 { snap.gpuPauseMS = ["comfyui":12.5] }
+                    if (13..<32).contains(i) { snap.gpuPauseMS = ["comfyui":12.5] }
                 }
                 controller.pacingCheck.record(snap,policy:controller.policy,now:start.addingTimeInterval(Double(i)/4))
             }

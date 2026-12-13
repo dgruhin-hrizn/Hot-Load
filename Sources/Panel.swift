@@ -21,6 +21,7 @@ final class Controller: ObservableObject {
     @Published var policy: Policy
     @Published var snap = Snapshot()
     @Published var pacingCheck = PacingCheck()
+    @Published var checkSeconds = 15
     private var usage = CPUUsage()
     private(set) var cpuLoad: Int?
     @Published var cpuHistory: [Int] = []

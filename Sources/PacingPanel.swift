@@ -15,13 +15,12 @@ private extension PacingCheck.Evidence {
 }
 
 private final class CheckControls: ObservableObject {
-    @Published var seconds = 15
     @Published var hover: Int?
+    @Published var expanded = false
 }
 
 struct PacingPanel: View {
     @ObservedObject var model: Controller
-    @StateObject private var controls = CheckControls()
     private var check: PacingCheck { model.pacingCheck }
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
@@ -37,11 +36,11 @@ struct PacingPanel: View {
                         Button("Clear") { model.pacingCheck = PacingCheck() }.help("Discard these results from memory.")
                         Button("Export…",action:save).help("Save a text timeline with worker numbers instead of app names.")
                     }
-                    Picker("Duration",selection:$controls.seconds) {
+                    Picker("Duration",selection:$model.checkSeconds) {
                         ForEach([15,30,60],id:\.self) { Text("\($0) sec").tag($0) }
                     }.labelsHidden().frame(width:92).accessibilityLabel("Check duration")
                     Button(check.frames.isEmpty ? "Run diagnostics" : "Run again") {
-                        model.pacingCheck.begin(seconds:controls.seconds)
+                        model.pacingCheck.begin(seconds:model.checkSeconds)
                     }.buttonStyle(.borderedProminent).help("Observe real workers without changing priorities or starting jobs. A new check replaces the last one.")
                 }
             }
@@ -71,11 +70,14 @@ struct PacingPanel: View {
             }
         } else {
             if !check.running {
-                let unconfirmed = rows.filter { !$0.limited.isEmpty && !$0.samples.contains { $0.evidence == .paused } }
-                if let first = unconfirmed.first {
-                    Label("No pause reported for " + first.name + " · " + first.id.resource + ". Check the adapter during sustained work.",systemImage:"exclamationmark.circle").foregroundColor(.orange)
-                } else if rows.contains(where:{ !$0.limited.isEmpty }) {
-                    Label("Every limited worker reported a pause during this check.", systemImage:"checkmark.circle.fill").foregroundColor(mint)
+                let periods = rows.flatMap(\.periods)
+                let missing = periods.filter { !$0.confirmed }.count
+                if missing > 0 {
+                    Label(missing == 1 ? "One limited period had no reported pause. Expand the details to review it." :
+                        "\(missing) limited periods had no reported pause. Expand the details to review them.",
+                        systemImage:"exclamationmark.circle").foregroundColor(.orange)
+                } else if !periods.isEmpty {
+                    Label("Every limited period included a reported pause.",systemImage:"checkmark.circle.fill").foregroundColor(mint)
                 } else {
                     Label("No pacing limit was requested. Try running two jobs together with sharing enabled.",systemImage:"info.circle").foregroundColor(muted)
                 }
@@ -92,9 +94,9 @@ struct PacingPanel: View {
             }.font(.caption).foregroundColor(muted)
             ForEach(rows) { row in
                 Divider()
-                PacingRow(row:row,slots:check.running ? check.slots : check.frames.count)
+                PacingRow(row:row,slots:check.running ? check.slots : check.frames.count,finished:!check.running)
             }
-            Text("Hover over a timeline to inspect a sample. A recent pause can appear for two seconds. Unconfirmed means the worker had a limit but reported no recent wait.").font(.caption).foregroundColor(muted)
+            Text("Hover to inspect a sample. A wait can appear for two seconds. Short jobs may finish before reporting. Gaps split the timeline into separate periods.").font(.caption).foregroundColor(muted)
         }
     }
 
@@ -112,6 +114,7 @@ struct PacingPanel: View {
 private struct PacingRow: View {
     let row: PacingCheck.Row
     let slots: Int
+    let finished: Bool
     @StateObject private var controls = CheckControls()
     private var hover: Int? { controls.hover }
     var body: some View {
@@ -141,11 +144,41 @@ private struct PacingRow: View {
                         } else { controls.hover = nil }
                     }
             }.frame(height:14)
-            if let hover, row.samples.indices.contains(hover) {
-                Text(String(format:"+%.2fs · ",Double(hover)/4)+row.samples[hover].detail).font(.caption.monospacedDigit())
-            } else {
-                Text(row.summary).font(.caption).foregroundColor(muted)
+            HStack {
+                sampleDetail
+                Spacer()
+                if finished && !row.periods.isEmpty {
+                    let periods = row.periods
+                    let missing = periods.filter { !$0.confirmed }.count
+                    Button {
+                        controls.expanded.toggle()
+                    } label: {
+                        HStack(spacing:5) {
+                            Text(missing > 0 ? "\(missing) unconfirmed" : "Period details")
+                            Image(systemName:controls.expanded ? "chevron.up" : "chevron.down")
+                        }.foregroundColor(missing > 0 ? .orange : mint)
+                    }.buttonStyle(.plain).help("Show the start, end and lowest target for each continuous limit. Times are relative to the start of this check.")
+                }
             }
+            if finished && controls.expanded {
+                ForEach(row.periods) { period in
+                    HStack {
+                        Text(period.label).monospacedDigit()
+                        Spacer()
+                        Label(period.confirmed ? "Pause reported" : "Unconfirmed",
+                              systemImage:period.confirmed ? "checkmark.circle" : "questionmark.circle")
+                            .foregroundColor(period.confirmed ? mint : .orange)
+                    }.font(.callout).padding(.horizontal,10).padding(.vertical,6)
+                        .background(.white.opacity(0.04),in:RoundedRectangle(cornerRadius:6))
+                }
+            }
+        }
+    }
+    @ViewBuilder private var sampleDetail: some View {
+        if let hover, row.samples.indices.contains(hover) {
+            Text(String(format:"+%.2fs · ",Double(hover)/4)+row.samples[hover].detail).font(.caption.monospacedDigit())
+        } else {
+            Text(row.summary).font(.caption).foregroundColor(muted)
         }
     }
 }
