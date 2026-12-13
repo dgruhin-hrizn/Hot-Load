@@ -99,12 +99,42 @@ import Foundation
         try! handle.seekToEnd()
         try! handle.write(contentsOf:Data("[oMLX Pacing] target=50%\n 25%|██| 2/8 [00:12<00:40, 6.25s/it]\r".utf8))
         log.poll(now:Date())
-        precondition(log.acknowledgedTarget == 50 && log.step?.1 == 6.25)
+        precondition(log.acknowledgedTarget == 50 && log.step == .estimate(6.25))
         try! handle.write(contentsOf:Data("[oMLX Pacing] 8 bursts, 1.25s added pause\n".utf8))
         log.poll(now:Date())
         precondition(log.acknowledgedTarget == nil && log.lastPause?.1 == 1.25)
         let tick = Date()
         func appendMarker(_ line:String) { try! handle.write(contentsOf:Data(line.utf8)) }
+        func progress(_ index:Int, _ elapsed:String, total:Int = 8) {
+            appendMarker(" 50%|██| \(index)/\(total) [\(elapsed)<00:40, 2.00it/s]\r")
+        }
+        // A completed prompt must break continuity even at matching step counts.
+        progress(3,"00:18")
+        log.poll(now:tick)
+        precondition(log.step == .estimate(0.5))
+        progress(4,"00:23")
+        log.poll(now:tick)
+        precondition(log.step == .measured(5))
+        // A poll that also had native telemetry must not leak its step into the next poll.
+        log.poll(now:tick)
+        precondition(log.step == nil)
+        progress(5,"00:29")
+        progress(7,"00:36")
+        log.poll(now:tick)
+        precondition(log.step == .estimate(0.5))
+        progress(8,"00:39")
+        log.poll(now:tick)
+        precondition(log.step == .measured(3))
+        progress(Int.max,"00:01",total:Int.max)
+        progress(1,"00:02",total:Int.max)
+        log.poll(now:tick)
+        precondition(log.step == .estimate(0.5))
+        progress(2,"00:78",total:Int.max)
+        progress(3,"00::05",total:Int.max)
+        progress(9,"00:07")
+        log.poll(now:tick)
+        precondition(log.step == nil)
+        print("PASS fresh render steps, batched estimates, prompt boundaries and malformed progress")
         let marker = "[oMLX Pacing] target=50%\n"
         for boundary:Snapshot? in [nil,Snapshot(),Snapshot(mode:.off,targets:["comfyui":50],clients:["comfyui"]),
                                   Snapshot(targets:["comfyui":50]),Snapshot(targets:["comfyui":100],clients:["comfyui"]),

@@ -185,7 +185,7 @@ In this example, ComfyUI is asked to run at **40%** of worker time because oMLX 
 | Reading | How to use it |
 | --- | --- |
 | **Generation · tokens/sec** | Higher values mean the model is producing output faster. For example, 85.9 tok/s means about 86 output tokens per second at the sample time. |
-| **Render · seconds/step** | Lower values mean faster steps. The value includes time spent yielding. It comes from the renderer or from elapsed times on consecutive steps in the selected ComfyUI log. Log-derived durations have one-second precision. |
+| **Render · seconds/step** | Lower values mean faster steps. The value includes time spent yielding. It comes from the renderer or from elapsed times on consecutive steps in the selected ComfyUI log. Log-derived durations have one-second precision. A native reading takes precedence. The newest log update in each poll is used only when native timing is unavailable and is never replayed in a later poll. |
 | **Progress estimate · seconds/iteration** | The progress bar’s own speed estimate, converted to seconds per iteration. Hot Load labels it **s/it** when the log provides a rate but there is no measured interval for that update. |
 
 Read the two charts over the same time window. A mint dashed line marks the start of GPU sharing and a gray dashed line marks its end. Compare the same render stage across those markers to judge the tradeoff for your workload.

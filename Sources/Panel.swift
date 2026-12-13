@@ -94,7 +94,6 @@ final class Controller: ObservableObject {
     var policyChecked = Date.distantPast
     var renderLog = RenderLog()
     var lastStepStamps = [String:Double]()
-    var lastLogStep: Date?
     var wasSharing: Bool?
     var memorySamples = [MemoryReading]()
     var dashboardVisible = false

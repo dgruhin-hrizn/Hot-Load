@@ -39,13 +39,11 @@ extension Controller {
             }
         }
         if policy.apps.contains(where:{ $0.id == "comfyui" }), state.stepSeconds?["comfyui"] == nil,
-           let (time,seconds) = renderLog.step, time > (lastLogStep ?? .distantPast) {
-            if let exact = renderLog.completedStep, exact.0 == time {
-                append("comfyui",exact.1,"s/step")
-            } else {
-                append("comfyui",seconds,"s/it")
+           let reading = renderLog.step {
+            switch reading {
+            case .measured(let seconds): append("comfyui",seconds,"s/step")
+            case .estimate(let seconds): append("comfyui",seconds,"s/it")
             }
-            lastLogStep = time
         }
     }
 
@@ -82,7 +80,6 @@ extension Controller {
     func setRenderLog(_ path:String) {
         renderLog = RenderLog(); renderLog.path = path
         UserDefaults.standard.set(path,forKey:"renderLog")
-        lastLogStep = nil
         renderLog.poll(now:Date()); objectWillChange.send()
     }
 }

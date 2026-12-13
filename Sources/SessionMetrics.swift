@@ -9,8 +9,10 @@ struct RenderLog {
     private var fragment = Data()
     private var previousProgress: (index:Int,total:Int,elapsed:Int)?
     private static let progress = try! NSRegularExpression(pattern: #"[0-9]+%\|[^\r\n]*?\|\s*([0-9]+)/([0-9]+)\s*\[([0-9:]+)<[^\]]*,\s*([0-9]+(?:\.[0-9]+)?)(s/it|it/s)\]"#)
-    private(set) var step: (Date,Double)?
-    private(set) var completedStep: (Date,Double)?
+    enum ProgressReading: Equatable {
+        case measured(Double), estimate(Double)
+    }
+    private(set) var step: ProgressReading?
     private(set) var acknowledgedTarget:Int?
     private var activeTarget:Int?
     private var markerStart:off_t?
@@ -45,12 +47,14 @@ struct RenderLog {
         inode = nil
         fragment.removeAll()
         previousProgress = nil
-        completedStep = nil
         step = nil
         lastPause = nil
     }
     private(set) var lastPause: (Date,Double)?
     mutating func poll(now: Date) {
+        // Only this poll's newest update can supplement the native adapter.
+        // Never replay a suppressed log reading after the adapter falls idle.
+        step = nil
         guard !path.isEmpty else { return }
         let fd = open(path,O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { invalidateLog(); return }
@@ -89,20 +93,28 @@ struct RenderLog {
         if line.contains("[oMLX Pacing]"), line.contains("s added pause"),
            let seconds = line.components(separatedBy:" bursts, ").last?.components(separatedBy:"s added pause").first.flatMap(Double.init) {
             lastPause = (now,seconds); acknowledgedTarget = nil
+            previousProgress = nil
         }
         let text = line as NSString
-        guard let m = Self.progress.firstMatch(in:line,range:NSRange(location:0,length:text.length)),
-              let index = Int(text.substring(with:m.range(at:1))),
-              let total = Int(text.substring(with:m.range(at:2))),
-              let rate = Double(text.substring(with:m.range(at:4))), rate > 0 else { return }
-        let elapsed = text.substring(with:m.range(at:3)).split(separator:":").compactMap { Int($0) }
-        guard elapsed.count == 2 || elapsed.count == 3, elapsed.allSatisfy({ (0...9999).contains($0) }) else { return }
+        guard let m = Self.progress.firstMatch(in:line,range:NSRange(location:0,length:text.length)) else { return }
+        let last = previousProgress
+        previousProgress = nil
+        guard let index = Int(text.substring(with:m.range(at:1))),
+              let total = Int(text.substring(with:m.range(at:2))), index > 0, index <= total,
+              let rate = Double(text.substring(with:m.range(at:4))), rate.isFinite, rate > 0 else { return }
+        let fields = text.substring(with:m.range(at:3)).split(separator:":",omittingEmptySubsequences:false)
+        let elapsed = fields.compactMap { Int($0) }
+        guard fields.count == elapsed.count, (2...3).contains(elapsed.count),
+              (0...9999).contains(elapsed[0]), elapsed.dropFirst().allSatisfy({ (0...59).contains($0) }) else { return }
         let seconds = elapsed.reduce(0) { $0 * 60 + $1 }
-        if let last = previousProgress, last.total == total, last.index + 1 == index, seconds > last.elapsed {
-            completedStep = (now,Double(seconds-last.elapsed))
+        if let last, last.total == total, last.index == index - 1, seconds > last.elapsed {
+            step = .measured(Double(seconds-last.elapsed))
+        } else {
+            let estimate = text.substring(with:m.range(at:5)) == "it/s" ? 1/rate : rate
+            guard estimate.isFinite && estimate > 0 else { return }
+            step = .estimate(estimate)
         }
         previousProgress = (index,total,seconds)
-        step = (now,text.substring(with:m.range(at:5)) == "it/s" ? 1/rate : rate)
     }
 }
 
