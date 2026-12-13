@@ -157,12 +157,25 @@ class Integration(unittest.TestCase):
             temp.write_text(json.dumps(policy))
             temp.replace(path)
 
-        other = ThreadingHTTPServer(("127.0.0.1",0),Fixture)
+        # Keep the new response pending until we verify that the coordinator
+        # dropped the old detection. Polling can miss a single 125 ms frame.
+        requested = threading.Event()
+        release = threading.Event()
+        class Replacement(Fixture):
+            def do_GET(self):
+                requested.set()
+                if release.wait(2):
+                    super().do_GET()
+
+        other = ThreadingHTTPServer(("127.0.0.1",0),Replacement)
         other.paths, other.redirect = [], False
         self.serve(other)
+        self.stack.callback(release.set)
         app["port"] = other.server_port
         save()
+        self.assertTrue(requested.wait(3))
         self.wait(lambda s:"ollama" not in s["detected"])
+        release.set()
         self.wait(lambda s:"ollama" in s["detected"])
         self.assertEqual(other.paths, ["/api/version"])
         app["adapter"] = "client"
