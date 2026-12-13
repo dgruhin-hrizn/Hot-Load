@@ -1,6 +1,6 @@
 cask "hot-load" do
-  version "1.3.0"
-  sha256 "b78d7e00f1f73eb3a3dc63ed6164451d788adddbbb4e756cea4ec5998792ba92"
+  version "1.3.1"
+  sha256 "25b302f15c56d685daa4af63b52967d5d9286a0e31bd887647dec328fcc507eb"
 
   url "https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v#{version}/Hot-Load-#{version}-macOS-arm64.zip"
   name "Hot Load"

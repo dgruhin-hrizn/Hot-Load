@@ -33,6 +33,7 @@ struct CatalogPanel: View {
                                     if !found, let install = model.installations[entry.id] { Text(install.label).foregroundColor(mint).font(.caption) }
                                     if found { Text("Online").font(.caption).foregroundColor(mint).help("A local server responded. It may be idle.") }
                                 }
+                                ConnectionResult(model:model,id:entry.id)
                                 Text(model.checks[entry.id] ?? entry.hint).font(.system(size:11)).foregroundColor(muted)
                                     .fixedSize(horizontal:false,vertical:true)
                             }

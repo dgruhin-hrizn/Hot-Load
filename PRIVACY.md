@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-Hot Load 1.3.0 · December 12, 2026
+Hot Load 1.3.1 · December 12, 2026
 
 **No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
@@ -20,6 +20,10 @@ Hot Load 1.3.0 · December 12, 2026
 | Clipboard | A workload ID or a relay command | Only written when you choose Copy. Clipboard managers and Universal Clipboard may retain the result. |
 
 **Trust the local service first.** Loopback restricts the destination to this computer. It does not prove which process owns the port. A different process could impersonate an engine, receive a key or send incorrect activity information. The [probe](Sources/Engine.swift) rejects redirects and limits response bytes. The [relay](Adapters/relay.py) rejects browser-origin headers and redirects but has no client authentication. Other local users or programs may still reach it. Avoid the relay on shared or untrusted systems. Third-party engines may log or send data elsewhere.
+
+## Connection diagnostics
+
+Test checks the selected adapter or makes a read-only request to the configured loopback endpoint. Only opted-in oMLX observation uses the configured API key. HTTP redirects are refused. Test results stay in memory and show a fixed explanation, local endpoint, test time and HTTP status when available. They exclude raw errors, response text, headers, keys and model names. Closing Hot Load clears these results.
 
 ## What remains on disk
 

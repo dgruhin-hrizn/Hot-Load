@@ -1,4 +1,8 @@
-Hot Load for Apple Silicon   /   0.8.0
+Hot Load for Apple Silicon   /   1.3.1
+
+CHECK A CONNECTION
+
+Open Dashboard → Diagnostics → Connection diagnostics. Choose Test beside one app. CPU and GPU status is live. A timestamped result describes that check only. Correct the port or follow the suggested action, then choose Test again. A reachable server can reserve time only when it signals work. Run pacing diagnostics while jobs overlap to confirm a worker paused.
 
 START HERE
 

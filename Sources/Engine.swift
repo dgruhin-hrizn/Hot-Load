@@ -59,27 +59,34 @@ final class LocalProbe: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         completionHandler(nil)
     }
     typealias JSON = [String:Any]
-    func fetch(_ port: Int, _ path:String, key:String? = nil) async -> Data? {
-        guard (1...65535).contains(port), let url = URL(string:"http://127.0.0.1:\(port)/\(path)") else { return nil }
+    func fetch(_ port: Int, _ path:String, key:String? = nil) async throws -> Data {
+        guard (1...65535).contains(port), let url = URL(string:"http://127.0.0.1:\(port)/\(path)") else { throw ProbeFailure.invalidPort }
         var req = URLRequest(url:url)
         if let key, !key.isEmpty {
-            guard key.utf8.count <= 8192, key.utf8.allSatisfy({ (33...126).contains($0) }) else { return nil }
+            guard key.utf8.count <= 8192, key.utf8.allSatisfy({ (33...126).contains($0) }) else { throw ProbeFailure.credentials }
             req.setValue("Bearer " + key, forHTTPHeaderField:"Authorization")
         }
-        guard let (stream,response) = try? await session.bytes(for:req),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        var data = Data()
         do {
+            try Task.checkCancellation()
+            let (stream,response) = try await session.bytes(for:req)
+            defer { stream.task.cancel() }
+            guard let http = response as? HTTPURLResponse else { throw ProbeFailure.network }
+            guard http.statusCode == 200 else { throw ProbeFailure.http(http.statusCode) }
+            guard http.expectedContentLength <= 1048576 else { throw ProbeFailure.tooLarge }
+            var data = Data()
             for try await byte in stream {
-                if data.count >= 1048576 { stream.task.cancel(); return nil }
+                guard data.count < 1048576 else { throw ProbeFailure.tooLarge }
                 data.append(byte)
             }
-        } catch { return nil }
-        return data
+            return data
+        } catch let error as URLError {
+            throw ProbeFailure.transport(error.code)
+        }
     }
-    func get(_ port: Int, _ path:String, key:String? = nil) async -> JSON? {
-        guard let data = await fetch(port,path,key:key) else { return nil }
-        return (try? JSONSerialization.jsonObject(with:data)) as? JSON
+    func get(_ port:Int,_ path:String,key:String? = nil) async throws -> JSON {
+        let data = try await fetch(port,path,key:key)
+        guard let json = try? JSONSerialization.jsonObject(with:data) as? JSON else { throw ProbeFailure.malformed }
+        return json
     }
     static func generating(_ json: JSON) -> Bool? {
         guard let models = (json["active_models"] as? JSON)?["models"] as? [JSON] else { return nil }
@@ -92,23 +99,37 @@ final class LocalProbe: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
             }
         }
     }
-    func omlx() async -> Signal? {
-        let settings = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".omlx/settings.json")
-        guard let data = try? Data(contentsOf:settings),
-              let config = (try? JSONSerialization.jsonObject(with:data)) as? JSON else { return nil }
-        let configuredPort = (config["server"] as? JSON)?["port"] as? Int
-        let key = (config["auth"] as? JSON)?["api_key"] as? String
-        // Never guess where to send a credential when the port is missing.
-        guard configuredPort != nil || (key ?? "").isEmpty,
-              let json = await get(configuredPort ?? 8000,"admin/api/activity",key:key) else { return nil }
-        guard let active = Self.generating(json) else { return nil }
-        let models = (json["active_models"] as? JSON)?["models"] as? [JSON] ?? []
-        let rate = models.flatMap { $0["generating"] as? [JSON] ?? [] }
-            .compactMap { $0["tokens_per_second"] as? Double }.filter { $0 > 0 }.reduce(0,+)
-        return Signal(active:active,rate:rate > 0 ? rate : nil,rateStamp:Date().timeIntervalSince1970)
+    func omlx(settings:URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".omlx/settings.json")) async -> (Signal?,ConnectionReport) {
+        let path = "admin/api/activity"
+        var endpoint:String?
+        do {
+            guard let data = try? Data(contentsOf:settings),
+                  let config = try? JSONSerialization.jsonObject(with:data) as? JSON else { throw ProbeFailure.settings }
+            let rawPort = (config["server"] as? JSON)?["port"]
+            if let number = rawPort as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+                throw ProbeFailure.invalidPort
+            }
+            let configured = rawPort as? Int
+            let key = (config["auth"] as? JSON)?["api_key"] as? String
+            // Never guess where to send a credential when the port is missing.
+            guard configured != nil || (rawPort == nil && (key ?? "").isEmpty) else { throw ProbeFailure.credentials }
+            let port = configured ?? 8000
+            guard (1...65535).contains(port) else { throw ProbeFailure.invalidPort }
+            endpoint = "127.0.0.1:\(port)/" + path
+            let json = try await get(port,path,key:key)
+            guard let active = Self.generating(json) else { throw ProbeFailure.incompatible }
+            let models = (json["active_models"] as? JSON)?["models"] as? [JSON] ?? []
+            let rate = models.flatMap { $0["generating"] as? [JSON] ?? [] }
+                .compactMap { $0["tokens_per_second"] as? Double }.filter { $0 > 0 }.reduce(0,+)
+            return (Signal(active:active,rate:rate > 0 ? rate : nil,rateStamp:Date().timeIntervalSince1970),
+                    .init(.success,active ? "Activity online · generating" : "Activity online · idle",
+                          "Observation can reserve GPU time. A pacing adapter is required to slow the engine itself.",endpoint))
+        } catch {
+            return (nil,(error as? ProbeFailure ?? .network).report(endpoint))
+        }
     }
     func comfy() async -> Bool? {
-        guard let json = await get(8188,"prompt"), let info = json["exec_info"] as? JSON,
+        guard let json = try? await get(8188,"prompt"), let info = json["exec_info"] as? JSON,
               let count = info["queue_remaining"] as? Int else { return nil }
         return count > 0
     }
@@ -132,7 +153,7 @@ final class Engine {
     let discovery: Discovery
     var lab = false
     private var queue: Bool?
-    private var checking = false
+    private var activityTask: Task<Void,Never>?
     private var probingComfy = false
     private var lastProbe = Date.distantPast
     private var lastQueue = Date.distantPast
@@ -218,14 +239,20 @@ final class Engine {
         let live = policy.apps.filter { busy($0,cpu:false) }.map(\.id)
         if !offline { discovery.poll(policy,now:now) }
         if !offline && !lab {
-            if !checking && now.timeIntervalSince(lastProbe) > (live.isEmpty ? 0.85 : 0.23)
-                && policy.apps.contains(where: { $0.source == .generation }) {
+            if !policy.apps.contains(where: { $0.source == .generation }) {
+                activityTask?.cancel()
+                activityTask = nil
+                omlx = nil
+                lastProbe = .distantPast
+            } else if activityTask == nil && now.timeIntervalSince(lastProbe) > (live.isEmpty ? 0.85 : 0.23) {
                 lastProbe = now
-                checking = true
-                Task { @MainActor in
-                    self.omlx = await self.probe.omlx()
+                activityTask = Task { @MainActor in
+                    guard !Task.isCancelled else { return }
+                    let result = await self.probe.omlx()
+                    guard !Task.isCancelled else { return }
+                    self.omlx = result.0
                     self.lastActivity = Date()
-                    self.checking = false
+                    self.activityTask = nil
                 }
             }
             if policy.apps.contains(where:{ $0.id == "comfyui" && $0.adapter == nil }) && !ready && !probingComfy && now.timeIntervalSince(lastQueue) > 1.5 {

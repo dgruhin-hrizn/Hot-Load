@@ -1,6 +1,6 @@
-# Verify Hot Load 1.3.0
+# Verify Hot Load 1.3.1
 
-From the [v1.3.0 checkout](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.3.0), run `./Tools/verify_release.sh` with the directory containing the app ZIP. Hot Load is signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. [Experimental fan control](Thermals.md) is bundled and off by default.
+From the [v1.3.1 checkout](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.3.1), run `./Tools/verify_release.sh` with the directory containing the app ZIP. Hot Load is signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. [Experimental fan control](Thermals.md) is bundled and off by default.
 
 ## Check the publisher on your Mac
 
@@ -20,7 +20,7 @@ Apple notarization is a software distribution check. It does not establish that 
 
 ## Check the archives and source
 
-The app ZIP contains the signed build packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/SignedDownloads.sha256) pin that exact ZIP. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
+The app ZIP contains the signed build packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/SignedDownloads.sha256) pin that exact ZIP. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
 
 The [tag workflow](../.github/workflows/release.yml) packages the tagged **source** and a **checksum manifest** containing the app hash and the source hash. GitHub attests those two files. The workflow does not have the Apple signing key or build the signed binaries. The [post-release job](../.github/workflows/verify-downloads.yml) downloads the published app to a GitHub-hosted Mac and checks it without launching it.
 
@@ -29,7 +29,7 @@ For all files, use an empty directory and a current authenticated [GitHub CLI](h
 ```sh
 set -e
 repo=dgruhin-hrizn/Hot-Load
-v=1.3.0
+v=1.3.1
 gh release download "v$v" --repo "$repo" --pattern "Hot-Load-$v-*"
 for file in "Hot-Load-$v-source.zip" "Hot-Load-$v-SHA256SUMS.txt"; do
   gh attestation verify "$file" --repo "$repo" \

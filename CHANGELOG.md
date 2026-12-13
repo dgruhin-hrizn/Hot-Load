@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 · December 12, 2026
+
+- Test one configured connection from Diagnostics, Applications or Set up sharing. See the endpoint, test time and a specific fix for transport, HTTP, API and metrics failures. Live worker status and measured pauses remain separate from server reachability.
+- Changing a port, adapter or scanning scope cancels obsolete checks and clears cached demand and token counters. Stopping oMLX observation also cancels pending activity checks.
+- Connection reports omit raw response bodies, credentials and network error text. No new settings or automatic probes are required.
+
 ## 1.3.0 · December 12, 2026
 
 - One Apple Silicon download and Homebrew cask replace Standard and Fan Boost. Monitoring needs no administrator access. Manual fan sessions require an explicit start and macOS authorization. Saved fan preferences never start a session.

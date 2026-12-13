@@ -10,7 +10,7 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 **Free · MIT · Apple Silicon · macOS 14+**
 
-[Download Hot Load](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.0/Hot-Load-1.3.0-macOS-arm64.zip) · [Install or upgrade](#install-or-upgrade) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
+[Download Hot Load](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.1/Hot-Load-1.3.1-macOS-arm64.zip) · [Install or upgrade](#install-or-upgrade) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
 
 [![Tests](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml/badge.svg)](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml)
 
@@ -22,11 +22,28 @@ Hot Load was previously called GPU Coordinator. Existing settings and adapter co
 
 ## Set up sharing
 
-In the current source build, open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
+Open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
 
 Review the proposed CPU and GPU priorities before selecting **Add**. **Undo add** restores the previous split while the assistant remains open, the priorities are unchanged and the new app has no active relay. Hot Load shows the loopback address when adding the app would enable automatic server checks. Browsing the list does not start a port scan or change your priorities. For an existing workload, use the relevant launcher, relay or adapter instructions. Choose **Open diagnostics** while two jobs overlap to check for real pauses.
 
 [Example setup with simulated installations](Docs/setup-sharing.png)
+
+## Check a connection
+
+Open **Dashboard → Diagnostics → Connection diagnostics** and choose **Test** next to the app. You can also test from Applications or Set up sharing. The CPU and GPU lines are live. The timestamped result describes one check. Use **Test again** after making a change.
+
+![Connection diagnostics with a simulated worker and missing metrics endpoint](Docs/connections.png)
+
+| Result | What to do |
+| --- | --- |
+| Could not connect or timed out | Confirm the server is running, wait for model loading and compare its local port with the displayed endpoint. Use **Change port** if needed. |
+| HTTP 401 or 403 | Check access permissions. For opted-in oMLX, verify the key in oMLX. Other probes send no credentials. Keep authentication enabled. |
+| Redirect blocked, HTTP 404 or unexpected response | Use the API port directly. Check the engine type and path. For llama.cpp metrics, enable `--metrics`. |
+| Server reachable | A version or model endpoint answered. Use a relay or adapter to signal work. This result alone cannot confirm generation. |
+| Demand only | The app can reserve GPU time. Connect the worker you want to slow down. |
+| Pause unconfirmed | Run a pacing check while jobs overlap. Confirm that the worker supports pause telemetry. |
+
+Checks never start inference. Results stay in memory and omit server response text, credentials and raw errors. Editing a connection clears the previous test and cancels pending checks.
 
 ## Compare generation with your own Mac
 
@@ -51,11 +68,13 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s new in 1.3.0
+## What’s new in 1.3.1
 
-**One download replaces Standard and Fan Boost.** The same app ships through GitHub and Homebrew. Your saved priorities, limits and fan preferences carry over. macOS keeps control of the fans until you explicitly start a session and approve the macOS prompt. [Review fan safety and recovery](Docs/Thermals.md#experimental-fan-boost).
+**Connection diagnostics** shows which endpoint answered, what failed and how to retry. Changing or removing a server now cancels outdated checks and clears cached demand so a late response cannot reclaim GPU time.
 
-Coming from 1.0.0? The [1.3.0 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.0) also includes these opt-in features.
+**Upgrading from before 1.3.0?** One download replaces Standard and Fan Boost. The same app ships through GitHub and Homebrew. Your saved priorities, limits and fan preferences carry over. macOS keeps control of the fans until you explicitly start a session and approve the macOS prompt. [Review fan safety and recovery](Docs/Thermals.md#experimental-fan-boost).
+
+Coming from 1.0.0? The [1.3.1 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.1) also includes these opt-in features.
 
 - **Autopilot** is selectable in the menu bar or dashboard. It gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Use Priorities for a saved split, Adaptive for token goals, or Off to pause scheduling.
 - **Applications** starts temporary loopback relays and installs removable CPU launchers for FFmpeg, Blender and HandBrakeCLI. A relay signals demand. It does not modify engines. The launchers wrap new CLI jobs only.
@@ -78,7 +97,7 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 | Performance | Compare counts and averages alone and alongside other work. Keep model, engine and phase consistent. Watch memory pressure, resident bytes and swap. Optional memory limits start after five seconds of sustained pressure. |
 | Automation | Apply a profile now or add a temporary rule. The first match wins. Off suspends rules. Adaptive can learn from stable tagged samples. |
 | Cooling | Check fan ownership and thermal limits. To opt in, enter a supported RPM and apply. Return to macOS ends the hold. |
-| Diagnostics | Test connections, run the isolated scheduler benchmark, manage login and optional release checks, transfer priorities or save a counts-only report. |
+| Diagnostics | Test each connection and review suggested fixes, run the isolated scheduler benchmark, manage login and optional release checks, transfer priorities or save a counts-only report. |
 
 [Automation preview](Docs/automation.png) · [Fan Boost dashboard](Docs/dashboard-fans.png) · [Benchmarks and integration coverage](Docs/Compatibility.md) · [CLI and MCP](Docs/Adapters.md#hot-load-10-dashboard) · [Adapter protocol](Docs/Protocol.md)
 
@@ -88,7 +107,7 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 
 ### Direct download
 
-[Download Hot Load 1.3.0 for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.0/Hot-Load-1.3.0-macOS-arm64.zip) · [Verify the signature and checksum](Docs/Verification.md)
+[Download Hot Load 1.3.1 for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.1/Hot-Load-1.3.1-macOS-arm64.zip) · [Verify the signature and checksum](Docs/Verification.md)
 
 Extract **Hot Load.app** into **Applications**, then open it from there. Look for the fan or chip in the menu bar.
 

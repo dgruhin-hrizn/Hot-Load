@@ -19,7 +19,19 @@ final class Controller: ObservableObject {
     var automation = Automation()
     let store: Store
     let engine: Engine
-    @Published var policy: Policy
+    @Published var policy: Policy {
+        didSet {
+            for app in oldValue.apps {
+                let new = policy.apps.first { $0.id == app.id }
+                if new?.port != app.port || new?.source != app.source || new?.adapter != app.adapter || new?.bundleID != app.bundleID {
+                    clearConnectionTest(app.id)
+                }
+            }
+        }
+    }
+    let connectionProbe = LocalProbe()
+    @Published var reports = [String:ConnectionReport]()
+    @Published var testing = [String:Task<Void,Never>]()
     @Published var snap = Snapshot()
     @Published var pacingCheck = PacingCheck()
     @Published var checkSeconds = 15

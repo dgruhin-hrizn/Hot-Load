@@ -166,6 +166,14 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 controller.snap.learning = ["omlx":.below(120)]
             }
         }
+        if page == .diagnostics && args.contains("--connections") {
+            controller.snap.detected = []
+            controller.snap.status["llama"] = "Waiting on port 8080"
+            controller.snap.gpuPauseMS = ["comfyui":12]
+            controller.policy.apps[1].source = .generation
+            controller.reports["llama"] = ProbeFailure.http(404).report("127.0.0.1:8080/metrics",kind:.llama)
+            controller.reports["comfyui"] = .local(controller.policy.apps[0],snapshot:controller.snap,hint:"")
+        }
         if page == .diagnostics && args.contains("--results") {
             let start = Date()
             controller.pacingCheck.begin(seconds:15,now:start)

@@ -70,7 +70,7 @@ extension Controller {
         if cpu { return "Waiting for CPU worker" }
         if snap.status[app.id] == "Adapter ready" { return "Connected · idle" }
         if snap.includedApps?.values.contains(app.id) == true { return "Open · waiting for GPU worker" }
-        if snap.detected.contains(app.id) { return "Server online · idle" }
+        if snap.detected.contains(app.id) { return snap.status[app.id] == "Idle · observed" ? "Server online · idle" : "Server online · activity unknown" }
         return snap.status[app.id] ?? "Waiting for adapter"
     }
 

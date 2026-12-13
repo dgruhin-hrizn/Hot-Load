@@ -65,7 +65,12 @@ struct SetupAssistant: View {
         }.surface()
         if let app = plan.configured {
             VStack(alignment:.leading,spacing:9) {
-                Text("Added to Hot Load").font(.headline)
+                HStack {
+                    Text("Added to Hot Load").font(.headline)
+                    Spacer()
+                    ConnectionTestButton(model:model,app:app)
+                }
+                ConnectionResult(model:model,id:app.id)
                 Text("Saved priorities · CPU \(app.cpuShare)% · GPU \(app.weight)%").monospacedDigit()
                 if let port = app.port {
                     Text("Server · 127.0.0.1:\(String(port))").monospacedDigit().foregroundColor(muted)

@@ -60,21 +60,19 @@ struct Signal: Equatable {
 }
 
 extension LocalProbe {
-    func sample(_ kind:EngineKind, port:Int) async -> Signal? {
+    func sample(_ kind:EngineKind, port:Int) async throws -> Signal {
+        guard let path = kind.probePath else { throw ProbeFailure.incompatible }
+        let bytes = try await fetch(port,path)
         switch kind {
         case .llama, .strata, .vllm:
-            guard let bytes = await fetch(port,kind == .strata ? "metrics/prometheus" : "metrics"),
-                  let text = String(data:bytes,encoding:.utf8) else { return nil }
-            return Signal.metrics(text,kind:kind)
-        case .ollama:
-            guard let obj = await get(port,"api/version"), obj["version"] is String else { return nil }
-        case .studio:
-            guard let obj = await get(port,"api/v0/models"), obj["data"] is [JSON] else { return nil }
-        case .openai:
-            guard let obj = await get(port,"v1/models"), obj["data"] is [JSON] else { return nil }
-        default: return nil
+            guard let text = String(data:bytes,encoding:.utf8),
+                  let signal = Signal.metrics(text,kind:kind) else { throw ProbeFailure.metrics }
+            return signal
+        default:
+            guard let obj = try? JSONSerialization.jsonObject(with:bytes) as? JSON else { throw ProbeFailure.malformed }
+            guard kind == .ollama ? obj["version"] is String : obj["data"] is [JSON] else { throw ProbeFailure.incompatible }
+            return Signal(observed:false)
         }
-        return Signal(observed:false)
     }
 }
 
@@ -122,7 +120,7 @@ final class Discovery {
             next[id] = now.addingTimeInterval(endpoint.configured && meter ? 0.36 : 5)
             tasks[id] = Task { @MainActor in
                 guard !Task.isCancelled else { return }
-                let result = await self.probe.sample(kind,port:port)
+                let result = try? await self.probe.sample(kind,port:port)
                 // A cancelled request must never clear its replacement's task.
                 guard !Task.isCancelled else { return }
                 self.tasks[id] = nil
