@@ -27,12 +27,13 @@ struct NextStep:View {
                 return ("Generation below goal","\(app.name) is at \(rate.formatted()) tok/s against a learned goal of \(goal) tok/s. Three recent readings were low while jobs overlapped. Check for pauses and competing work.","Review performance",.performance)
             }
         }
-        let limited = snap.clients.filter { (snap.targets[$0] ?? 100) < 100 }
-        let cpus = snap.cpuTargets.filter { $0.value < 100 }.keys
-        if !limited.isEmpty || !cpus.isEmpty {
-            let waiting = limited.filter { snap.gpuPauseMS?[$0] == nil } + cpus.filter { snap.cpuPauseMS?[$0] == nil }
-            if let first = waiting.first, let app = model.policy.apps.first(where:{$0.id == first}) {
-                return ("Waiting for pacing evidence","\(app.name) has a target below 100%. No recent pause was reported. Short batches and older adapters may not report waits.","Review adapters",.diagnostics)
+        let limits = WorkerLimit.current(snap)
+        if !limits.isEmpty {
+            if let first = limits.first(where:{ !$0.confirmed }) {
+                let name = model.policy.apps.first(where:{ $0.id == first.id })?.name ?? first.id
+                let confirmed = limits.filter(\.confirmed).count
+                let title = confirmed == 0 ? "Waiting for pacing evidence" : "\(confirmed) of \(limits.count) limits confirmed"
+                return (title,"\(name) has a \(first.target)% \(first.resource) target with no recent pause reported. Short jobs may finish before reporting. Check the adapter while work continues.","Review adapters",.diagnostics)
             }
             return ("Pacing confirmed","Every connected worker with a reduced target reported a recent wait. Compare throughput and background progress for the same model and workload.","Compare performance",.performance)
         }

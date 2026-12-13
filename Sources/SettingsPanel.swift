@@ -125,7 +125,7 @@ struct MenuEditor: View {
                         Label(state.rawValue,systemImage:state.symbol)
                     }
                 } label: { Label(layout.activity.rawValue,systemImage:layout.activity.symbol) }
-                    .fixedSize().help("Scheduling symbols. The pause icon requires a recent measured wait.")
+                    .fixedSize().help("A half-filled circle means only some limits have a recent pause. The pause icon means all do. Hover over Hot Load to check each resource.")
             } else if metric == .temperature {
                 Text(layout.pressure.rawValue + " pressure").font(.caption).foregroundColor(muted)
                     .help("Thermometer fill follows macOS thermal pressure. A triangle means critical pressure.")

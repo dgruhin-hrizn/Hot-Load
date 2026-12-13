@@ -221,6 +221,7 @@ enum MenuActivity: String, CaseIterable {
     case unrestricted = "Full speed"
     case competing = "Competing for time"
     case limited = "Limit requested"
+    case partial = "Some pauses confirmed"
     case pacing = "Pause measured"
 
     init(_ snap:Snapshot) {
@@ -231,13 +232,10 @@ enum MenuActivity: String, CaseIterable {
             self = snap.targets.isEmpty ? .idle : .observing
             return
         }
-        func measured(_ targets:[String:Int], _ pauses:[String:Double]?) -> Bool {
-            targets.contains { $0.value < 100 && (pauses?[$0.key] ?? 0) > 0 }
-        }
-        if measured(gpu,snap.gpuPauseMS) || measured(cpu,snap.cpuPauseMS) {
-            self = .pacing
-        } else if gpu.values.contains(where:{$0 < 100}) || cpu.values.contains(where:{$0 < 100}) {
-            self = .limited
+        let limits = WorkerLimit.current(snap)
+        let confirmed = limits.filter(\.confirmed).count
+        if !limits.isEmpty {
+            self = confirmed == 0 ? .limited : (confirmed == limits.count ? .pacing : .partial)
         } else if cpu.count > 1 || (!gpu.isEmpty && snap.targets.count > 1) {
             self = .competing
         } else {
@@ -253,6 +251,7 @@ enum MenuActivity: String, CaseIterable {
         case .unrestricted: return "forward.fill"
         case .competing: return "arrow.left.arrow.right"
         case .limited: return "hourglass"
+        case .partial: return "circle.lefthalf.filled"
         case .pacing: return "pause.circle.fill"
         }
     }
@@ -328,9 +327,11 @@ struct MenuReadout: Codable, Equatable {
         var lines = ["Hot Load · " + MenuActivity(snapshot).rawValue]
         for (label,targets) in [("CPU",snapshot.cpuTargets),("GPU",snapshot.targets)] {
             if targets.count > 1 { lines.append("\(label) · \(targets.count) competing workloads") }
-            for id in targets.keys.sorted() where label == "CPU" || snapshot.clients.contains(id) {
-                if let value = targets[id], value < 100 { lines.append("\(id) · \(label) target \(value)%") }
-            }
+        }
+        let limits = WorkerLimit.current(snapshot)
+        if !limits.isEmpty {
+            lines.append("Recent pauses · \(limits.filter(\.confirmed).count) of \(limits.count) limits confirmed")
+            lines.append(contentsOf:limits.map(\.detail))
         }
         if let cpuLoad { lines.append("CPU load \(cpuLoad)%") }
         if let load = snapshot.load { lines.append("GPU load \(load)%") }

@@ -16,7 +16,7 @@ Open the gear to customize the menu bar. Minimal shows GPU load and scheduling. 
 
 The bars show system CPU and GPU utilization. Thermometer fill follows macOS thermal pressure. A warning triangle indicates critical pressure. The rotor follows the fastest displayed fan. Reduce Motion or turning off Animate fan stops rotation.
 
-Hover over Hot Load to read scheduling details. A circle means idle, a power symbol means sharing is off, an eye means observation only and fast-forward means full speed. Arrows indicate competing work. An hourglass shows a requested limit. The pause symbol means an adapter reported a recent pacing wait. Choose the Scheduling menu in Settings for a symbol guide.
+Hover over Hot Load to read scheduling details. A circle means idle, a power symbol means sharing is off, an eye means observation only and fast-forward means full speed. Arrows indicate competing work. An hourglass means no limit has a confirmed pause yet. A half-filled circle means some limits have a recent pause. The pause symbol means all limited workers reported a recent wait on each limited resource. Hover for a per-resource breakdown. Choose the Scheduling menu in Settings for a symbol guide.
 
 Click the menu bar item to see a one-minute graph of overall utilization for the selected resource. It cannot tell you how much GPU time each app used.
 

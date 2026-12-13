@@ -222,6 +222,8 @@ The heading shows who controls cooling. Check **Live RPM**, **Target** and **Con
 
 ## The menu bar
 
+The scheduling symbol summarizes active limits separately for CPU and GPU. An hourglass means no pauses are confirmed yet. A half-filled circle means only some limits have a recent reported wait. The pause icon means all do. Hover for the count and each target’s evidence. A demand reservation alone never needs to report a pause. Short jobs can finish before reporting.
+
 <p><img src="Docs/menu-bar.png" width="229" alt="Compact two-line menu bar with fan speeds of 1480 and 1490 RPM, CPU at 31%, GPU at 82%, and temperature at 74°C"></p>
 
 Read each label above its value. In this example the two fans are turning at 1480 and 1490 RPM, CPU load is 31%, GPU load is 82%, and average GPU temperature is 74°C. The percentages cover the whole Mac. The fan icon sits beside the measured speeds in RPM. It follows the faster fan at a reduced visual speed. The screenshot uses simulated readings.

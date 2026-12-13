@@ -96,6 +96,23 @@ final class SimulatedFans: FanDevice {
         precondition(MenuActivity(state) == .limited)
         state.gpuPauseMS = ["a":3]
         precondition(MenuActivity(state) == .pacing)
+        state.cpuTargets = ["a":35]
+        precondition(MenuActivity(state) == .partial)
+        let mixedTip = MenuReadout.details(state)
+        precondition(mixedTip.contains("1 of 2 limits confirmed"))
+        precondition(mixedTip.contains("a · CPU target 35% · pause unconfirmed"))
+        precondition(mixedTip.contains("a · GPU target 50% · 3.0 ms recent pause"))
+        precondition(!mixedTip.contains("b · GPU"))
+        for invalid in [Double.nan, .infinity, 0, -2] {
+            state.cpuPauseMS = ["a":invalid]
+            precondition(MenuActivity(state) == .partial)
+        }
+        state.cpuPauseMS = ["a":0.02]
+        precondition(MenuActivity(state) == .pacing && MenuReadout.details(state).contains("<0.1 ms"))
+        state.mode = .off
+        precondition(MenuActivity(state) == .off && !MenuReadout.details(state).contains("recent pause"))
+        state.mode = .auto
+        state.cpuTargets = [:]
         state.targets["a"] = 100
         precondition(MenuActivity(state) == .competing)
         state.mode = .off

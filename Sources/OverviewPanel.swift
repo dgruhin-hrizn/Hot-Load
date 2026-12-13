@@ -93,6 +93,17 @@ struct OverviewPanel: View {
                                         Text(app.name).fontWeight(.semibold).lineLimit(1)
                                         Text(cpu ? "CPU" : "GPU").font(.caption).foregroundColor(muted)
                                         Spacer()
+                                        if let evidence = WorkerEvidence(snap,id:app.id,cpu:cpu) {
+                                            switch evidence {
+                                            case .paused:
+                                                Image(systemName:"pause.circle.fill").foregroundColor(mint)
+                                                    .accessibilityLabel(evidence.summary).help(evidence.summary)
+                                            case .pending:
+                                                Image(systemName:"hourglass").foregroundColor(.orange)
+                                                    .accessibilityLabel(evidence.summary).help(evidence.summary)
+                                            default: EmptyView()
+                                            }
+                                        }
                                         Text(model.budgetLabel(app,cpu:cpu)).foregroundColor(mint).monospacedDigit()
                                         Image(systemName:"chevron.right").font(.caption).foregroundColor(muted)
                                     }

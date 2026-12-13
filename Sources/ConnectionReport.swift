@@ -38,6 +38,40 @@ enum WorkerEvidence:Equatable {
     }
 }
 
+// Count CPU and GPU separately, even when both belong to one app.
+// Only a limited, cooperating worker is expected to report a pause.
+struct WorkerLimit {
+    let id:String
+    let resource:String
+    let target:Int
+    let pause:Double?
+    var confirmed:Bool { pause != nil }
+
+    static func current(_ snapshot:Snapshot) -> [WorkerLimit] {
+        var limits = [WorkerLimit]()
+        for cpu in [true,false] {
+            let resource = cpu ? "CPU" : "GPU"
+            let targets = cpu ? snapshot.cpuTargets : snapshot.targets
+            for id in targets.keys.sorted() {
+                switch WorkerEvidence(snapshot,id:id,cpu:cpu) {
+                case .pending(let target):
+                    limits.append(Self(id:id,resource:resource,target:target,pause:nil))
+                case .paused(let target,let ms):
+                    limits.append(Self(id:id,resource:resource,target:target,pause:ms))
+                default: continue
+                }
+            }
+        }
+        return limits
+    }
+
+    var detail:String {
+        let prefix = "\(id) · \(resource) target \(target)% · "
+        guard let pause else { return prefix + "pause unconfirmed" }
+        return prefix + (pause < 0.1 ? "<0.1" : String(format:"%.1f",pause)) + " ms recent pause"
+    }
+}
+
 // Never include request content in connection reports.
 // Never forward server text, headers, credentials or localized network errors.
 struct ConnectionReport {
