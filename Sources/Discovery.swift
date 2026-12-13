@@ -36,6 +36,7 @@ struct Signal: Equatable {
     var active = false
     var counter: Double?
     var rate: Double?
+    var rateStamp: Double?
     var observed = true
 
     static func metrics(_ text: String, kind: EngineKind) -> Signal? {
@@ -111,12 +112,19 @@ final class Discovery {
                 }
                 let time = Date()
                 if let value = sample.counter, sample.active {
-                    if let (then,old) = self.counters[id], value >= old, time.timeIntervalSince(then) <= 2 {
+                    if let (then,old) = self.counters[id], let prior = self.samples[id],
+                       prior.1 == port, prior.2 == kind, value >= old, time.timeIntervalSince(then) <= 2 {
                         let elapsed = time.timeIntervalSince(then)
                         if elapsed >= 0.75 {
-                            if value > old { sample.rate = (value-old)/elapsed }
+                            if value > old {
+                                sample.rate = (value-old)/elapsed
+                                sample.rateStamp = time.timeIntervalSince1970
+                            }
                             self.counters[id] = (time,value)
-                        } else { sample.rate = self.samples[id]?.3.rate }
+                        } else {
+                            sample.rate = prior.3.rate
+                            sample.rateStamp = prior.3.rateStamp
+                        }
                     } else { self.counters[id] = (time,value) }
                 } else { self.counters[id] = nil }
                 self.samples[id] = (time,port,kind,sample)

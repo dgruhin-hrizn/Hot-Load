@@ -169,6 +169,22 @@ import Foundation
         p.balance()
         p.apps[1].goal = 100
         let both: Set<String> = ["comfyui","omlx"]
+        do {
+            var independent = Feedback()
+            var group = p
+            group.add(Workload(id:"other",name:"Other",weight:20,source:.client,goal:100))
+            let active = both.union(["other"])
+            let base = group.targets(active)
+            func gain(_ now:Double, _ stamps:[String:Double]) -> [String:Int] {
+                let t = independent.allocate(group,active,rates:stamps.mapValues { _ in 30 },stamps:stamps,now:now)
+                return ["omlx":t["omlx"]! - base["omlx"]!, "other":t["other"]! - base["other"]!]
+            }
+            precondition(gain(0,["omlx":100])["omlx"] == 5)
+            precondition(gain(0.4,["omlx":100,"other":101]) == ["omlx":5,"other":5])
+            precondition(gain(1.1,["omlx":100,"other":102]) == ["omlx":5,"other":5])
+            precondition(gain(1.5,["omlx":99,"other":102]) == ["omlx":5,"other":10])
+            precondition(gain(1.6,["omlx":101])["omlx"] == 10)
+        }
         func share(_ rate: Double, _ now: Double) -> Int {
             feedback.allocate(p,both,rates:["omlx":rate],now:now)["omlx"]!
         }

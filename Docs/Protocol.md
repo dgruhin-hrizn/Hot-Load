@@ -99,7 +99,7 @@ A worker can atomically replace a private file alongside its lease with two ASCI
 | --- | --- |
 | `pause-gpu-` or `pause-cpu-` | Milliseconds spent in a completed pacing wait. Valid for up to two seconds during continuous limiting on that resource. Returning to 100% or losing the worker connection clears the evidence. A new limit needs a fresh report. |
 | `step-` | Wall-clock seconds for one completed render step, including any pacing. Fresh for three seconds. |
-| `rate-` | Current tokens per second. |
+| `rate-` | Current tokens per second. Fresh for two seconds. During continuous sharing under the same policy, Adaptive adjusts each worker at most once per second and only on a newer timestamp. Send a new timestamp for each measurement even if the value stays the same. |
 
 The Python, Swift and C++ batch clients report measured waits at most twice a second. A renderer can call Python `client.report_step(seconds)`, Swift `report(stepSeconds:)` or C++ `reportStep(seconds)` at the end of a step. Legacy clients can participate without emitting these measurements.
 

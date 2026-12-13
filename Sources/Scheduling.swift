@@ -5,16 +5,16 @@ struct Feedback {
     private var previous: Policy?
     private var participants = Set<String>()
     private var extras: [String:Int] = [:]
-    private var last = -Double.infinity
+    private var last = [String:(stamp:Double, tick:Double)]()
 
     mutating func allocate(_ p: Policy, _ active: Set<String>, rates: [String:Double],
-                           now: Double) -> [String:Int] {
+                           stamps: [String:Double] = [:], now: Double) -> [String:Int] {
         let base = p.targets(active)
         if p != previous || active != participants {
             extras.removeAll()
             previous = p
             participants = active
-            last = -Double.infinity
+            last.removeAll()
         }
         guard p.mode == .adaptive, base.count > 1 else { return base }
         let eligible = p.apps.filter { app in
@@ -24,16 +24,18 @@ struct Feedback {
         let valid = Set(eligible.map(\.id))
         extras = extras.filter { valid.contains($0.key) }
         if eligible.isEmpty { extras.removeAll(); return base }
-        if now - last >= 1 {
-            last = now
-            for app in eligible {
-                let ratio = rates[app.id]! / Double(app.goal!)
-                let step = ratio < 0.92 ? 5 : ratio > 1.08 ? -5 : 0
-                // Limit demand before taking points from peers. Redistributing
-                // an impossible boost later can inflate an unrelated goal.
-                let headroom = app.ceiling(false) - base[app.id]!
-                extras[app.id] = max(0, min(40, headroom, extras[app.id, default:0] + step))
-            }
+        // Cached rates stay visible for two seconds. Consume each measurement
+        // once and keep independent cooldowns for asynchronous producers.
+        for app in eligible {
+            let stamp = stamps[app.id] ?? now
+            if let prior = last[app.id], stamp <= prior.stamp || now - prior.tick < 1 { continue }
+            last[app.id] = (stamp,now)
+            let ratio = rates[app.id]! / Double(app.goal!)
+            let step = ratio < 0.92 ? 5 : ratio > 1.08 ? -5 : 0
+            // Limit demand before taking points from peers. Redistributing
+            // an impossible boost later can inflate an unrelated goal.
+            let headroom = app.ceiling(false) - base[app.id]!
+            extras[app.id] = max(0, min(40, headroom, extras[app.id, default:0] + step))
         }
         // Transfer up to 40 points per goal, keeping a floor for each donor.
         var result = base

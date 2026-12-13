@@ -105,7 +105,7 @@ final class LocalProbe: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let models = (json["active_models"] as? JSON)?["models"] as? [JSON] ?? []
         let rate = models.flatMap { $0["generating"] as? [JSON] ?? [] }
             .compactMap { $0["tokens_per_second"] as? Double }.filter { $0 > 0 }.reduce(0,+)
-        return Signal(active:active,rate:rate > 0 ? rate : nil)
+        return Signal(active:active,rate:rate > 0 ? rate : nil,rateStamp:Date().timeIntervalSince1970)
     }
     func comfy() async -> Bool? {
         guard let json = await get(8188,"prompt"), let info = json["exec_info"] as? JSON,
@@ -252,6 +252,7 @@ final class Engine {
         var requests = Set<String>()
         snap.detected = discovery.detected(policy,now:now)
         var tagged = [String:(String,Double)]()
+        var rateStamps = [String:Double]()
         for app in policy.apps {
             if live.contains(app.id) {
                 let since = lastIdle[app.id] ?? 0
@@ -301,7 +302,11 @@ final class Engine {
                 var stamp = 0.0
                 var key = ""
                 if let value = sample("rate-" + app.id,at:now,ttl:2,after:lastIdle[app.id] ?? 0,
-                                      onStamp:{ stamp = $0 },context:{ key = $0 }) ?? signal?.rate, value > 0, value < 1000000 {
+                                      onStamp:{ stamp = $0 },context:{ key = $0 }) ?? signal?.rate,
+                   value > 0, value < 1000000,
+                   let measured = stamp > 0 ? stamp : signal?.rateStamp,
+                   measured >= (lastIdle[app.id] ?? 0), now.timeIntervalSince1970 - measured <= 2 {
+                    rateStamps[app.id] = measured
                     if !key.isEmpty && stamp > 0 { tagged[app.id] = (key,stamp) }
                     snap.rates[app.id] = (value*10).rounded()/10
                 }
@@ -326,7 +331,8 @@ final class Engine {
         let pressure = cooling.scale < 100 || memory == .warning || memory == .critical
         learning.apply(&scheduling,snapshot:&snap,active:active,tagged:tagged,
                        now:uptime,wall:now.timeIntervalSince1970,pressure:pressure)
-        snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,now:uptime)
+        snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,
+                                             stamps:rateStamps,now:uptime)
         let gpuPlan = pilotGPU.plan(policy,active:active,cpu:false,requests:requests,front:lastFront,now:uptime)
         snap.pilotGPU = gpuPlan.reasons
         if !gpuPlan.favored.isEmpty { snap.allocations = gpuPlan.shares }

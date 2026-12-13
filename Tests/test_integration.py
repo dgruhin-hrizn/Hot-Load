@@ -181,7 +181,14 @@ class Integration(unittest.TestCase):
         with Client("client",self.root) as worker, Client("ollama",self.root,"request"):
             self.wait(lambda s:s["targets"] == {"client":50,"ollama":50})
             worker.report(55)
-            self.wait(lambda s:s["targets"]["client"] > 50)
+            first = self.wait(lambda s:s["targets"]["client"] > 50)
+            self.assertEqual(first["targets"]["client"],55)
+            # The same file remains readable across a second feedback interval.
+            cached = self.wait(lambda s:s["timestamp"] >= first["timestamp"] + 1.05)
+            self.assertEqual(cached["rates"].get("client"),55)
+            self.assertEqual(cached["targets"]["client"],55)
+            worker.report(55)
+            self.wait(lambda s:s["targets"]["client"] == 60)
             self.wait(lambda s:s["targets"]["client"] == 50 and not s["rates"])
         (self.root/"pulse-client").write_text(f"{time.time()} 1")
         self.wait(lambda s:s["clients"] == ["client"])
