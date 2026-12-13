@@ -350,7 +350,35 @@ import Foundation
         precondition(Signal.metrics(busy + "strata:requests_total 4\n",kind:.strata)?.active == true)
         precondition(Signal.metrics(busy + "strata:requests_total 4\n",kind:.llama) == nil)
         let metrics = "vllm:num_requests_running{rank=\"0\"} 1\nvllm:generation_tokens_total{label=\"a b\"} 1234\n"
-        precondition(Signal.metrics(metrics,kind:.vllm) == Signal(active:true,counter:1234))
+        let parsed = Signal.metrics(metrics,kind:.vllm)!
+        precondition(parsed.active && parsed.counters.count == 1 && parsed.counters.values.first == 1234)
+        var meter = GenerationMeter()
+        func scrape(_ time: Double, _ rows: [String], running: Int = 1) -> Signal {
+            let body = "vllm:num_requests_running \(running)\n" +
+                rows.map { "vllm:generation_tokens_total" + $0 }.joined(separator:"\n")
+            var sample = Signal.metrics(body,kind:.vllm)!
+            meter.update(&sample,at:Date(timeIntervalSince1970:time))
+            precondition(sample.active == (running > 0))
+            return sample
+        }
+        let a = #"{model="x\"} y"} "#, b = #"{rank="1"} "#, c = #"{rank="2"} "#
+        precondition(scrape(0,[a+"10"]).rate == nil)
+        precondition(scrape(1,[a+"30 123456"]).rate == 20)
+        precondition(scrape(1.5,[a+"36"]).rateStamp == 1)
+        precondition(scrape(2,[a+"40",b+"9000"]).rate == nil)
+        precondition(scrape(3,[b+"9010",a+"50"]).rate == 20)
+        precondition(scrape(3.25,[a+"70",b+"9020"]).rate == 20)
+        precondition(scrape(3.5,[a+"55",b+"9100"]).rate == nil)
+        precondition(scrape(4.5,[a+"65",c+"9200"]).rate == nil)
+        precondition(scrape(5.5,[a+"10000"]).rate == nil)
+        precondition(scrape(6.5,[a+"10020",b+"NaN"]).rate == nil)
+        precondition(scrape(7.5,[a+"10040",a+"10040"]).rate == nil)
+        precondition(scrape(8.5,[" 100"]).rate == nil)
+        precondition(scrape(9.5,[" 130"]).rate == 30)
+        precondition(scrape(10,[" 140"],running:0).rate == nil)
+        precondition(scrape(11,[" 150"]).rate == nil)
+        precondition(scrape(14,[" 250"]).rate == nil)
+        print("PASS vLLM series changes, resets and rate freshness")
         precondition(Signal.metrics("invalid",kind:.llama) == nil)
         let entries = try! JSONDecoder().decode([Entry].self,from:Data(contentsOf:URL(fileURLWithPath:"Registry/engines.json")))
         precondition(entries.allSatisfy(\.valid) && Set(entries.map(\.id)).count == entries.count)

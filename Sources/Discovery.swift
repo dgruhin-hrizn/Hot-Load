@@ -34,28 +34,87 @@ struct Entry: Identifiable, Codable, Equatable {
 
 struct Signal: Equatable {
     var active = false
-    var counter: Double?
+    var counters = [Int:Double]()
     var rate: Double?
     var rateStamp: Double?
     var observed = true
 
+    private static func reading(_ fields: Substring) -> (Int, Double)? {
+        var rest = fields
+        if fields.first == "{" {
+            var quoted = false, escaped = false
+            for i in fields.indices {
+                let c = fields[i]
+                if escaped { escaped = false }
+                else if quoted && c == "\\" { escaped = true }
+                else if c == "\"" { quoted.toggle() }
+                else if !quoted && c == "}" {
+                    rest = fields[fields.index(after:i)...]
+                    break
+                }
+            }
+        }
+        guard rest.first?.isWhitespace == true,
+              let field = rest.split(maxSplits:1,whereSeparator: { $0.isWhitespace }).first,
+              let value = Double(field), value.isFinite, value >= 0 else { return nil }
+        // Only compare series within this process. Never retain model names.
+        return (fields[..<rest.startIndex].hashValue, value)
+    }
+
     static func metrics(_ text: String, kind: EngineKind) -> Signal? {
         let vllm = kind == .vllm
         let running = vllm ? "vllm:num_requests_running" : "llamacpp:requests_processing"
-        var busy: Double?, total: Double?, strata = false
+        var busy: Double?, strata = false, complete = true
+        var counters = [Int:Double]()
         for line in text.split(separator:"\n") where !line.hasPrefix("#") {
             let name = line.prefix { $0 != "{" && $0 != " " && $0 != "\t" }
             if name.hasPrefix("strata:") { strata = true }
             guard name == running || (vllm && name == "vllm:generation_tokens_total") else { continue }
-            let fields = line.dropFirst(name.count)
-            let rest = fields.first == "{" ? fields.drop(while: { $0 != "}" }).dropFirst() : fields
-            guard let field = rest.split(whereSeparator: { $0 == " " || $0 == "\t" }).first,
-                let value = Double(field), value.isFinite, value >= 0 else { continue }
+            guard let (key,value) = reading(line.dropFirst(name.count)) else {
+                if name != running { complete = false }
+                continue
+            }
             if name == running { busy = (busy ?? 0) + value }
-            else { total = (total ?? 0) + value }
+            else if counters.updateValue(value,forKey:key) != nil { complete = false }
         }
         guard let busy, strata == (kind == .strata) else { return nil }
-        return Signal(active:busy > 0,counter:total)
+        return Signal(active:busy > 0,counters:complete ? counters : [:])
+    }
+}
+
+struct GenerationMeter {
+    private var baseline = [Int:Double]()
+    private var last = [Int:Double]()
+    private var start = Date.distantPast
+    private var previous = Date.distantPast
+    private var rate: Double?
+
+    mutating func update(_ sample: inout Signal, at time: Date) {
+        let values = sample.active ? sample.counters : [:]
+        let elapsed = time.timeIntervalSince(start)
+        sample.rate = nil
+        sample.rateStamp = nil
+        defer { last = values; previous = time }
+        // Check every scrape, even between rate updates. One worker's gains
+        // can hide another worker restarting if only totals are compared.
+        if values.isEmpty || time < previous || elapsed > 2 || values.count != last.count ||
+            !values.allSatisfy({ $0.value >= (last[$0.key] ?? .infinity) }) {
+            rate = nil
+            baseline = values
+            start = time
+            return
+        }
+        if elapsed >= 0.75 {
+            let delta = values.reduce(0.0) { $0 + ($1.value - baseline[$1.key]!) }
+            let speed = delta / elapsed
+            rate = speed.isFinite && speed > 0 ? speed : nil
+            baseline = values
+            start = time
+        }
+        if let rate {
+            sample.rate = rate
+            sample.rateStamp = start.timeIntervalSince1970
+        }
     }
 }
 
@@ -89,7 +148,7 @@ final class Discovery {
     private var tasks = [String:Task<Void,Never>]()
     private var next = [String:Date]()
     private var samples = [String:(Date,Int,EngineKind,Signal)]()
-    private var counters = [String:(Date,Double)]()
+    private var counters = [String:GenerationMeter]()
     var scanning = false
     init(_ store: Store) { entries = Entry.catalog(store) }
 
@@ -130,22 +189,9 @@ final class Discovery {
                     return
                 }
                 let time = Date()
-                if let value = sample.counter, sample.active {
-                    if let (then,old) = self.counters[id], let prior = self.samples[id],
-                       prior.1 == port, prior.2 == kind, value >= old, time.timeIntervalSince(then) <= 2 {
-                        let elapsed = time.timeIntervalSince(then)
-                        if elapsed >= 0.75 {
-                            if value > old {
-                                sample.rate = (value-old)/elapsed
-                                sample.rateStamp = time.timeIntervalSince1970
-                            }
-                            self.counters[id] = (time,value)
-                        } else {
-                            sample.rate = prior.3.rate
-                            sample.rateStamp = prior.3.rateStamp
-                        }
-                    } else { self.counters[id] = (time,value) }
-                } else { self.counters[id] = nil }
+                if kind == .vllm {
+                    self.counters[id,default:GenerationMeter()].update(&sample,at:time)
+                }
                 self.samples[id] = (time,port,kind,sample)
             }
         }
