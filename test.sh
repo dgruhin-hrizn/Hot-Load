@@ -31,5 +31,5 @@ if command -v go >/dev/null; then
     python3 Tools/check_adapter.py -- build/go-probe
     python3 Tools/check_adapter.py --cpu -- build/go-probe
 else
-    echo "Go tests skipped. Install Go 1.21+ to run them."
+    echo "Go tests skipped. Install a current Go release to run them."
 fi

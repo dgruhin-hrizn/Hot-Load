@@ -169,11 +169,33 @@ func TestCoordinator(t *testing.T) {
 		t.Fatalf("expected GPU %d CPU %d", g, c)
 	}
 	wait(100, 100, false)
-	chat := start(t, dir, "chat", Request)
+	// Drive request activity through actual HTTP streams. Closing one request
+	// must leave the other lease and independent CPU plan intact.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("partial"))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	client := http.Client{Transport: Transport{ID: "chat", Directory: dir}, Timeout: 20 * time.Second}
+	defer client.CloseIdleConnections()
+	stream := func() *http.Response {
+		t.Helper()
+		resp, err := client.Post(srv.URL+"/api/chat", "application/json", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	first := stream()
+	defer first.Body.Close()
+	second := stream()
+	defer second.Body.Close()
 	wait(40, 100, true)
+	first.Body.Close()
 	other := start(t, dir, "chat", CPU)
 	wait(40, 70, true)
-	chat.Close()
+	second.Body.Close()
 	wait(100, 70, false)
 	other.Close()
 	wait(100, 100, false)

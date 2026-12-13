@@ -1,6 +1,6 @@
 # Hot Load for Go
 
-Use Go 1.21 or newer. This module uses the standard library and Hot Load's [local protocol](../../Docs/Protocol.md). The Mac app already understands these signals. No new helper, network listener or administrator permission is needed.
+Use a current Go release. The source targets Go 1.21, but the stock Go 1.21.13 linker produced binaries that failed to launch on macOS 27.2. Go 1.27.5 passed on that Mac and is pinned in CI. This module uses the standard library and Hot Load's [local protocol](../../Docs/Protocol.md). The Mac app already understands these signals. No new helper, network listener or administrator permission is needed.
 
 From your own module, run `go get github.com/dgruhin-hrizn/Hot-Load/Adapters/Go@main`. Commit the resolved version in go.mod. Import it as `hotload "github.com/dgruhin-hrizn/Hot-Load/Adapters/Go"`.
 

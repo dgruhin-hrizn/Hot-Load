@@ -292,7 +292,7 @@ If you maintain an engine, start by signaling when a request is active. If you a
 
 ## Tests and privacy
 
-Run `./test.sh` with Python 3.10+, Swift and clang++. Go 1.21+ enables Go adapter checks. The Rust test runs when Cargo and rustc 1.89+ are available. Tests use isolated directories, fake local servers and synthetic work. No installed model or running inference engine is needed.
+Run `./test.sh` with Python 3.10+, Swift and clang++. Use a current Go toolchain for adapter checks (tested with Go 1.27.5). The Rust test runs when Cargo and rustc 1.89+ are available. Tests use isolated directories, fake local servers and synthetic work. No installed model or running inference engine is needed.
 
 A fresh install uses local SDK signals. Adding a server enables loopback checks. Scanning other library entries is optional. An upgrade keeps existing observers. The oMLX observer can read a local API key. The optional relay sees request bodies and authentication headers in memory. Only use trusted ports and software on this Mac.
 
