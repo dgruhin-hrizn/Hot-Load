@@ -20,15 +20,23 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
-## Set up sharing · development preview
+## Set up sharing · 1.2.0 preview
 
 In the current source build, open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
 
-Review the proposed CPU and GPU priorities before selecting **Add**. Hot Load shows the loopback address when adding the app would enable automatic server checks. Browsing the list does not start a port scan or change your priorities. For an existing workload, use the relevant launcher, relay or adapter instructions. Choose **Open diagnostics** while two jobs overlap to check for real pauses.
+Review the proposed CPU and GPU priorities before selecting **Add**. **Undo add** restores the previous split while the assistant remains open, the priorities are unchanged and the new app has no active relay. Hot Load shows the loopback address when adding the app would enable automatic server checks. Browsing the list does not start a port scan or change your priorities. For an existing workload, use the relevant launcher, relay or adapter instructions. Choose **Open diagnostics** while two jobs overlap to check for real pauses.
 
 [Example setup with simulated installations](Docs/setup-sharing.png)
 
-## Did my worker actually pause? · 1.1.3 preview
+## Compare generation with your own Mac · 1.2.0 preview
+
+In **Automation**, turn on **Learn a relative token goal in Adaptive mode**, choose a percentage and enable **Adaptive**. Leave the worker's manual token goal unset. Run the worker alone without a GPU cap. Watch the sample count in Automation. The adapter must tag comparable rates for the same model, engine and phase. Untagged rates still appear in Performance but cannot train the reference.
+
+After eight stable samples, **Performance** shows current speed as a percentage of that worker's solo rate. A goal of 80% with a 150 tok/s reference means a target of 120 tok/s. If three fresh readings fall more than 8% below the goal during uninterrupted overlap, Overview points you to Performance. This flags a slowdown during overlap. It cannot determine whether the other job caused it.
+
+[Example performance comparison with simulated rates](Docs/learning.png)
+
+## Did my worker actually pause? · 1.2.0 preview
 
 Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.
 
@@ -43,7 +51,7 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s in development · 1.1.3
+## What’s in development · 1.2.0
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
 

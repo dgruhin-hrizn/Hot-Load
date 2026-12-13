@@ -227,6 +227,43 @@ class Integration(unittest.TestCase):
             time.sleep(.3)
             self.wait(lambda s:not s.get("references"))
 
+    def test_learning_overlap_and_recovery(self):
+        self.start("Adaptive")
+        path = self.root/"policy.json"
+        p = json.loads(path.read_text())
+        del p["apps"][-1]["goal"]
+        p["relativeGoal"] = 80
+        path.write_text(json.dumps(p))
+
+        def progress(state):
+            return state.get("learning",{}).get("client",{})
+
+        with Client("client",self.root) as client:
+            self.wait(lambda s:"waiting" in progress(s))
+            for _ in range(12):
+                client.report(100,context="same-model-and-phase")
+                time.sleep(.19)
+            self.wait(lambda s:"ready" in progress(s))
+            with Client("studio",self.root,role="request"):
+                self.wait(lambda s:len(s["targets"]) == 2)
+                client.report(45,context="same-model-and-phase")
+                time.sleep(.65)
+                self.assertIn("ready",progress(json.loads((self.root/"state.json").read_bytes())))
+                for _ in range(4):
+                    client.report(45,context="same-model-and-phase")
+                    time.sleep(.2)
+                low = self.wait(lambda s:"below" in progress(s))
+                self.assertEqual(low["references"]["client"],100)
+                self.assertNotIn("same-model-and-phase",json.dumps(low))
+                self.assertNotIn((self.root/"rate-client").read_text().split()[-1],json.dumps(low))
+                client.report(82,context="same-model-and-phase")
+                self.wait(lambda s:"ready" in progress(s))
+                client.report(25,context="other-context")
+                self.wait(lambda s:"needsSolo" in progress(s))
+            self.wait(lambda s:progress(s).get("learning",{}).get("_0")==0)
+            client.report(73,context="other-context")
+            self.wait(lambda s:progress(s).get("learning",{}).get("_0")==1)
+
     def test_other_routes(self):
         self.start()
         service = Relay("client",self.port,0,self.root)

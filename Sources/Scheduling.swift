@@ -64,10 +64,11 @@ struct SoloReference {
     mutating func observe(key:String,stamp:Double,rate:Double,now:Double,solo:Bool) -> Double? {
         if samples.count > 64 { samples.removeAll(); lastStamp.removeAll() }
         var window = (samples[key] ?? []).filter { now-$0.0 < 900 }
-        if solo && lastStamp[key] != stamp {
+        if solo && stamp > (lastStamp[key] ?? -.infinity) {
             window.append((now,rate))
-            lastStamp[key] = stamp
         }
+        // A concurrent reading must never become a solo sample on a later tick.
+        lastStamp[key] = max(stamp,lastStamp[key] ?? -.infinity)
         window = Array(window.suffix(30))
         samples[key] = window
         guard window.count >= 8 else { return nil }
@@ -75,5 +76,72 @@ struct SoloReference {
         let median = sorted[sorted.count/2]
         guard sorted[sorted.count*3/4] - sorted[sorted.count/4] <= median * 0.2 else { return nil }
         return median
+    }
+    func count(_ key:String) -> Int { samples[key]?.count ?? 0 }
+}
+
+// Keep comparison keys in memory. Only the progress and verdict enter the snapshot.
+struct LearningMonitor {
+    private var references = SoloReference()
+    private struct Run {
+        let key: String
+        let goal: Int
+        let participants: Set<String>
+        var lastStamp: Double
+        var below = 0
+    }
+    private var runs = [String:Run]()
+    private var soloSince = [String:Double]()
+
+    mutating func apply(_ policy:inout Policy, snapshot:inout Snapshot, active:Set<String>,
+                        tagged:[String:(String,Double)], now:Double, wall:Double, pressure:Bool) {
+        guard let percent = policy.relativeGoal, policy.mode == .adaptive else {
+            self = LearningMonitor()
+            return
+        }
+        var progress = [String:LearningState]()
+        var nextRuns = [String:Run]()
+        var nextSolo = [String:Double]()
+        for i in policy.apps.indices {
+            let app = policy.apps[i]
+            let id = app.id
+            guard app.goal == nil, snapshot.clients.contains(id) else { continue }
+            guard !pressure else { progress[id] = .pressure; continue }
+            let solo = active.count == 1 && app.ceiling(false) == 100
+            if solo { nextSolo[id] = soloSince[id] ?? wall }
+            guard let rate = snapshot.rates[id], rate.isFinite, rate > 0 else {
+                progress[id] = .waiting
+                continue
+            }
+            guard let (context,stamp) = tagged[id] else { progress[id] = .untagged; continue }
+            let key = id + ":" + context
+            let validSolo = solo && stamp >= (nextSolo[id] ?? wall)
+            guard let baseline = references.observe(key:key,stamp:stamp,rate:rate,now:now,solo:validSolo) else {
+                let n = references.count(key)
+                if app.ceiling(false) < 100 { progress[id] = .capped }
+                else if active.count > 1 { progress[id] = .needsSolo }
+                else { progress[id] = n >= 8 ? .unstable : .learning(n) }
+                continue
+            }
+            if snapshot.references == nil { snapshot.references = [:] }
+            snapshot.references?[id] = baseline
+            let goal = max(1,Int((baseline*Double(percent)/100).rounded()))
+            policy.apps[i].goal = goal
+            progress[id] = .ready(goal)
+            guard active.count > 1 else { continue }
+            var run = Run(key:key,goal:goal,participants:active,lastStamp:wall)
+            if let prior = runs[id], prior.key == key, prior.goal == goal, prior.participants == active {
+                run = prior
+            }
+            if stamp > run.lastStamp {
+                run.lastStamp = stamp
+                run.below = rate < Double(goal)*0.92 ? min(3,run.below+1) : 0
+            }
+            if run.below >= 3 { progress[id] = .below(goal) }
+            nextRuns[id] = run
+        }
+        runs = nextRuns
+        soloSince = nextSolo
+        if !progress.isEmpty { snapshot.learning = progress }
     }
 }

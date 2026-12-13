@@ -111,6 +111,27 @@ struct SessionPanel: View {
                         .buttonStyle(.plain).foregroundColor(mint)
                 }
             }
+            if desktop {
+                ForEach(model.policy.apps) { app in
+                    if let state = model.snap.learning?[app.id], let baseline = model.snap.references?[app.id],
+                       let current = model.snap.rates[app.id], baseline > 0 {
+                        VStack(alignment:.leading,spacing:6) {
+                            HStack {
+                                Text(app.name).bold()
+                                Spacer()
+                                Text("\((current/baseline).formatted(.percent.precision(.fractionLength(0)))) of solo speed")
+                                    .font(.headline).monospacedDigit()
+                            }
+                            Text("\(current.formatted()) tok/s now · \(baseline.formatted()) tok/s solo · " + state.message)
+                                .monospacedDigit()
+                            if case .below = state {
+                                Text("Three fresh readings fell more than 8% below goal during overlap. Check the pacing timeline before adjusting priorities.").foregroundColor(.orange)
+                                Button("Open diagnostics") { model.dashboardPage = .diagnostics }
+                            }
+                        }.surface()
+                    }
+                }
+            }
             if desktop && !model.measurements.isEmpty {
                 Text("Samples by workload · last 15 minutes").font(.headline)
                 Text("Averages include every observed sample for this app. Model changes and render stages can affect rates.").foregroundColor(.secondary)

@@ -19,6 +19,11 @@ func testSetupPlan(_ entries:[Entry]) {
             var applied = policy
             applied.add(entry.workload)
             precondition(plan.preview == applied && applied.valid)
+            let undo = SetupChange(id:entry.id,before:policy,after:applied)
+            precondition(undo.canUndo(applied,relayActive:false))
+            precondition(!undo.canUndo(applied,relayActive:true))
+            applied.mode = .off
+            precondition(!undo.canUndo(applied,relayActive:false))
         }
         precondition(!plan.guidance.isEmpty && plan.capability == "No active worker")
     }

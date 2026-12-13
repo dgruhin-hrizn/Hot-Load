@@ -3,6 +3,7 @@ import AppKit
 
 private final class SetupSelection: ObservableObject {
     @Published var selected = ""
+    @Published var undo: SetupChange?
 }
 
 struct SetupAssistant: View {
@@ -81,7 +82,17 @@ struct SetupAssistant: View {
                     Button(app.source == .generation ? "Stop observing" : "Observe oMLX…") { model.toggleObservation(app) }
                 }
                 if let message = model.checks[app.id] { Text(message).foregroundColor(muted) }
-                Button("Review priorities") { model.setupOpen = false; model.dashboardPage = .applications }
+                HStack {
+                    Button("Review priorities") { model.setupOpen = false; model.dashboardPage = .applications }
+                    if let undo = selection.undo, undo.id == app.id,
+                       undo.canUndo(model.policy,relayActive:model.relays[app.id] != nil) {
+                        Button("Undo add") {
+                            guard unchanged(undo.after) else { return }
+                            model.update { $0 = undo.before }
+                            if model.policy == undo.before { selection.undo = nil }
+                        }.help("Remove this entry and restore the previous CPU and GPU priorities. Files and running apps remain unchanged.")
+                    }
+                }
             }
         } else if let preview = plan.preview {
             VStack(alignment:.leading,spacing:8) {
@@ -103,13 +114,27 @@ struct SetupAssistant: View {
                 if plan.checksPort, let port = plan.entry.port {
                     Text("Adding this server enables checks at 127.0.0.1:\(String(port)). Only add a service you trust.").foregroundColor(.orange)
                 }
-                Button("Add " + plan.entry.name) { model.update { $0.add(plan.entry.workload) } }
+                Button("Add " + plan.entry.name) {
+                    guard unchanged(plan.current) else { return }
+                    model.update { $0 = preview }
+                    if model.policy == preview {
+                        selection.undo = SetupChange(id:plan.entry.id,before:plan.current,after:preview)
+                    }
+                }
                     .buttonStyle(.borderedProminent)
                     .help("Apply the priorities above. No launcher or relay starts automatically.")
             }
         } else {
             Text("Hot Load supports up to 12 workloads. Remove one in Applications to make room.")
         }
+    }
+
+    private func unchanged(_ expected:Policy) -> Bool {
+        guard model.policy == expected, model.store.read("policy.json",Policy.self) == expected else {
+            model.message = "Saved settings changed. Review the current priorities before trying again."
+            return false
+        }
+        return true
     }
 
     private func change(_ old:Int?,_ new:Int) -> String {

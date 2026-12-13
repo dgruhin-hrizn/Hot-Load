@@ -74,8 +74,8 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             for i in 0..<48 {
                 let time = end.addingTimeInterval(Double(i-47)*10)
                 let sharing = i >= 16 && i < 36
-                if sharing { controller.measurements.append(.init(time:time,app:"omlx",value:88 + 5*sin(Double(i)),metric:"tok/s")) }
-                if i % 4 == 0 { controller.measurements.append(.init(time:time,app:"comfyui",value:(sharing ? 16 : 9)+sin(Double(i)),metric:"s/step")) }
+                controller.measurements.append(.init(time:time,app:"omlx",value:(sharing ? 88 : 150) + 5*sin(Double(i)),metric:"tok/s",competing:sharing))
+                if i % 4 == 0 { controller.measurements.append(.init(time:time,app:"comfyui",value:(sharing ? 16 : 9)+sin(Double(i)),metric:"s/step",competing:sharing)) }
             }
             controller.transitions = [.init(time:end.addingTimeInterval(-310),shared:true),.init(time:end.addingTimeInterval(-120),shared:false)]
             controller.snap.detected = ["llama","ollama"]
@@ -159,7 +159,13 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func capture() {
         let page = DashboardPage.allCases.first { args.contains("--dashboard-" + $0.rawValue.lowercased()) }
         controller.dashboardPage = page ?? .overview
-        if page == .performance { controller.memorySamples = [MemoryReading()] }
+        if page == .performance {
+            controller.memorySamples = [MemoryReading()]
+            if args.contains("--learning") {
+                controller.snap.references = ["omlx":150]
+                controller.snap.learning = ["omlx":.below(120)]
+            }
+        }
         if page == .diagnostics && args.contains("--results") {
             let start = Date()
             controller.pacingCheck.begin(seconds:15,now:start)

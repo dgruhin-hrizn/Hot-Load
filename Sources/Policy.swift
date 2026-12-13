@@ -136,6 +136,25 @@ struct Policy: Codable, Equatable {
     }
 }
 
+enum LearningState: Codable, Equatable {
+    case waiting, untagged, capped, needsSolo, pressure, unstable
+    case learning(Int), ready(Int), below(Int)
+
+    var message: String {
+        switch self {
+        case .waiting: return "Waiting for a fresh token rate."
+        case .untagged: return "The adapter needs to identify comparable model and phase samples."
+        case .capped: return "A GPU maximum prevents full-speed learning."
+        case .needsSolo: return "Run this worker alone to collect a reference."
+        case .pressure: return "Learning paused while thermal or memory limits apply."
+        case .unstable: return "Solo rates vary too much. Collecting more samples."
+        case .learning(let count): return "Learning solo speed · \(count) of 8 samples"
+        case .ready(let goal): return "Learned goal · \(goal) tok/s"
+        case .below(let goal): return "Below the \(goal) tok/s goal during shared work"
+        }
+    }
+}
+
 struct Snapshot: Codable, Equatable {
     var version = 1
     var timestamp: Double = 0
@@ -155,6 +174,7 @@ struct Snapshot: Codable, Equatable {
     var stepTimestamps: [String:Double]?
     var stepSeconds: [String:Double]?
     var references: [String:Double]?
+    var learning: [String:LearningState]?
     var pilotGPU: [String:String]?
     var pilotCPU: [String:String]?
     var memoryLimited: [String]?

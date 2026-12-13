@@ -87,9 +87,21 @@ struct AutomationPanel:View {
                     if model.policy.mode != .adaptive {
                         Button("Enable Adaptive mode") { model.update { $0.mode = .adaptive } }
                     }
+                    if model.snap.mode == .adaptive && model.snap.learning == nil {
+                        Text("Waiting for a connected worker without a manual goal.").foregroundColor(muted)
+                    }
                     ForEach(model.policy.apps) { app in
-                        if let reference = model.snap.references?[app.id] {
-                            Text("\(app.name) · solo reference \(reference.formatted()) tok/s")
+                        if let state = model.snap.learning?[app.id] {
+                            HStack {
+                                Text(app.name).bold()
+                                Text(state.message).monospacedDigit()
+                                Spacer()
+                                if let reference = model.snap.references?[app.id] {
+                                    Text("Solo \(reference.formatted()) tok/s").foregroundColor(mint)
+                                }
+                            }
+                        } else if let manual = app.goal {
+                            Text("\(app.name) · Manual goal \(manual) tok/s").foregroundColor(muted)
                         }
                     }
                 }

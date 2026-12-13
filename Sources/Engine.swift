@@ -121,7 +121,7 @@ final class Engine {
     private var omlx: Signal?
     private var lastActivity = Date.distantPast
     private var memoryGuard = MemoryGuard()
-    private var references = SoloReference()
+    private var learning = LearningMonitor()
     private var feedback = Feedback()
     private var pilotGPU = Autopilot()
     private var pilotCPU = Autopilot()
@@ -322,19 +322,10 @@ final class Engine {
             hardware:isolated ? HardwareSample() : sensors.read(now:uptime),now:uptime)
         // Keep the throughput controller from compensating for a thermal reduction.
         var scheduling = policy
-        if let percent = policy.relativeGoal, cooling.scale == 100, policy.mode == .adaptive {
-            for index in scheduling.apps.indices {
-                let app = scheduling.apps[index]
-                guard app.goal == nil, live.contains(app.id), let rate = snap.rates[app.id] else { continue }
-                guard let (key,stamp) = tagged[app.id] else { continue }
-                if let baseline = references.observe(key:app.id + ":" + key,stamp:stamp,rate:rate,now:uptime,
-                        solo:active.count == 1 && app.ceiling(false) == 100) {
-                    if snap.references == nil { snap.references = [:] }
-                    snap.references?[app.id] = baseline
-                    scheduling.apps[index].goal = max(1,Int((baseline*Double(percent)/100).rounded()))
-                }
-            }
-        }
+        let memory: MemoryLevel = isolated || policy.memoryGuard != true ? .unknown : .read()
+        let pressure = cooling.scale < 100 || memory == .warning || memory == .critical
+        learning.apply(&scheduling,snapshot:&snap,active:active,tagged:tagged,
+                       now:uptime,wall:now.timeIntervalSince1970,pressure:pressure)
         snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,now:uptime)
         let gpuPlan = pilotGPU.plan(policy,active:active,cpu:false,requests:requests,front:lastFront,now:uptime)
         snap.pilotGPU = gpuPlan.reasons
@@ -348,7 +339,7 @@ final class Engine {
         }
         ThermalController.apply(thermal,status:&cooling,apps:policy.apps,snapshot:&snap)
         snap.cooling = cooling
-        memoryGuard.apply(isolated || policy.memoryGuard != true ? .unknown : .read(),now:uptime,policy:policy,snapshot:&snap)
+        memoryGuard.apply(memory,now:uptime,policy:policy,snapshot:&snap)
         let windows = collectPauses(&snap,at:now)
         if last != snap || now.timeIntervalSince(lastWrite) > 0.65 {
             var stamped = snap

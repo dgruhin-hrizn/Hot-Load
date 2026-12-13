@@ -3,6 +3,7 @@ import Foundation
 @main struct Tests {
     static func main() {
         try! testPacingCheck()
+        try! testLearning()
         let scratch = Store(root:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         try! scratch.prepare()
         defer { try? FileManager.default.removeItem(at:scratch.root) }

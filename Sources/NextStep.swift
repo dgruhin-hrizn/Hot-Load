@@ -22,6 +22,11 @@ struct NextStep:View {
                     "Raising an app’s priority won’t remove this limit. Review current pressure and your safety settings before changing the split.",
                     heat ? "Review cooling" : "Check pressure",heat ? .cooling : .performance)
         }
+        for app in model.policy.apps {
+            if case .below(let goal) = snap.learning?[app.id], let rate = snap.rates[app.id] {
+                return ("Generation below goal","\(app.name) is at \(rate.formatted()) tok/s against a learned goal of \(goal) tok/s. Three recent readings were low while jobs overlapped. Check for pauses and competing work.","Review performance",.performance)
+            }
+        }
         let limited = snap.clients.filter { (snap.targets[$0] ?? 100) < 100 }
         let cpus = snap.cpuTargets.filter { $0.value < 100 }.keys
         if !limited.isEmpty || !cpus.isEmpty {

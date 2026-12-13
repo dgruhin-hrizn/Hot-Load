@@ -88,3 +88,9 @@ Choose View charts in Overview for fifteen minutes of samples in memory. Dashed 
 
 Pacing diagnostics
 Open Dashboard → Diagnostics and choose Run diagnostics while jobs overlap. Select 15, 30 or 60 seconds. Expand Period details or the unconfirmed count after a check to review each stretch of limited work. Hover over the timeline to see the target and recent wait. Demand only means the app can ask others to yield. Unconfirmed means the adapter has no recent pause sample. Export saves a numbered text timeline without app names. Clear removes the capture from memory.
+
+Set up sharing
+Choose Set up sharing in Overview or Applications. Review the CPU and GPU priority changes before adding an app. Undo add is available while the assistant is open if the saved plan is unchanged and no relay for that app is running.
+
+Learn solo speed
+In Automation, enable relative learning and select Adaptive. Run a supported worker alone with no GPU cap. Hot Load needs eight stable readings tagged for the same model, engine and phase. Performance compares current speed with that reference. Three fresh readings more than 8% below goal while jobs overlap trigger a warning. Overlap alone does not establish the cause.

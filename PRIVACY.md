@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-Hot Load 1.1.1 · December 12, 2026
+Hot Load 1.2.0 · December 12, 2026
 
 **No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
@@ -56,3 +56,9 @@ Save system counts exports counts and mode. The optional pacing check keeps a si
 - Automatic updates are off by default. When enabled, GitHub and its download host receive a request for your edition. Hot Load checks the release digest, Apple signature, publisher, version, edition and Gatekeeper assessment. Quit while idle without active relays or fan overrides to install. Homebrew users should leave automatic installation disabled.
 
 - While the Performance dashboard is open, process footprint, CPU time and CPU energy counters are read for watched desktop applications. Per-process CPU percentages and watt estimates stay in memory. They do not include GPU power or attribute energy to a specific prompt.
+
+## Setup and learning
+
+The setup assistant checks known local installation paths. Browsing does not initiate server checks. Adding an engine that uses automatic loopback checks displays the address before saving. Existing configured checks continue normally.
+
+Opt-in Adaptive learning uses the context tag supplied by a cooperating adapter to group comparable readings. The tag stays in the local rate file and memory. The coordinator publishes the learning state, sample count or numeric goal in its local snapshot without copying the context tag. Learned references expire after 15 minutes without new solo data. Turning off learning or leaving Adaptive mode clears them.

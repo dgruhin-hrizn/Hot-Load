@@ -63,3 +63,13 @@ struct SetupPlan {
         }
     }
 }
+
+// Undo is scoped to the open assistant and the exact priorities it just saved.
+struct SetupChange {
+    let id: String
+    let before: Policy
+    let after: Policy
+    func canUndo(_ current:Policy, relayActive:Bool) -> Bool {
+        !relayActive && current == after
+    }
+}
