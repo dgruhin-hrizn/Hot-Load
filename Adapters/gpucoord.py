@@ -8,11 +8,35 @@ import tempfile
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import time
 
 ROOT = Path.home() / "Library/Application Support/GPU Coordinator"
+
+
+def read_snapshot(root):
+    """Return a fresh v1 snapshot or None. Never wait for a FIFO writer."""
+    try:
+        fd = os.open(root / "state.json", os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 1 << 20:
+                return None
+            data = os.read(fd, info.st_size + 1)
+            if len(data) != info.st_size:
+                return None
+        finally:
+            os.close(fd)
+        state = json.loads(data)
+        if (type(state["version"]) is int and state["version"] == 1
+                and type(state["timestamp"]) in (int, float)
+                and 0 <= time.time() - state["timestamp"] <= 2):
+            return state
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        pass
+    return None
 
 
 class Client:
@@ -84,19 +108,18 @@ class Client:
 
     def budget(self):
         """Return None if no live coordinator, or 100 if this client is unrestricted."""
+        if self.handle is None:
+            return None
         now = time.monotonic()
         if now >= self.next_check:
             self.next_check = now + 0.05
             self.cached = None
-            try:
-                state = json.loads((self.root / "state.json").read_bytes())
-                age = time.time() - state["timestamp"]
-                value = state["cpuTargets" if self.role == "cpu" else "targets"].get(self.app_id, 100)
-                if (state["version"] == 1 and 0 <= age <= 2 and type(value) is int
-                        and 1 <= value <= 100):
+            state = read_snapshot(self.root)
+            targets = state.get("cpuTargets" if self.role == "cpu" else "targets") if state else None
+            if isinstance(targets, dict):
+                value = targets.get(self.app_id, 100)
+                if type(value) is int and 1 <= value <= 100:
                     self.cached = value
-            except (OSError, TypeError, KeyError, AttributeError, ValueError, OverflowError):
-                pass
         return self.cached
 
     def rest(self, seconds, cancel=lambda: False):

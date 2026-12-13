@@ -3,19 +3,15 @@ import argparse
 import json
 import sys
 import threading
-import time
-from gpucoord import Client, ROOT
+from gpucoord import Client, ROOT, read_snapshot
 
 
 def status(root=ROOT):
-    try:
-        s = json.loads((root/"state.json").read_bytes())
-        if s["version"] == 1 and 0 <= time.time()-s["timestamp"] <= 2:
-            return {k: s.get(k) for k in ("version", "mode", "targets", "cpuTargets", "clients",
-                                           "rates", "stepSeconds", "gpuPauseMS", "memoryLimited")}
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return {"offline": True}
+    s = read_snapshot(root)
+    if s is None:
+        return {"offline": True}
+    return {k: s.get(k) for k in ("version", "mode", "targets", "cpuTargets", "clients",
+                                  "rates", "stepSeconds", "gpuPauseMS", "memoryLimited")}
 
 
 def serve(allow=False, root=ROOT):

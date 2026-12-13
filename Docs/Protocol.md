@@ -8,6 +8,10 @@ All participants run as the same macOS user. The default directory is `~/Library
 4. Measure completed batch time, including synchronization. For a target of P, yield approximately `elapsed × (100 − P) / P`. Check cancellation and updated targets during long waits. Keep batches short. Never block a thread needed for GPU completion or event signaling. Native gates cap each added delay at 100 ms, so very low shares may be unreachable.
 5. Optionally write `rate-ID` as `UNIX_SECONDS TOKENS_PER_SECOND` via atomic replacement roughly twice a second. Report aggregate recent output speed for the ID. Samples older than two seconds are ignored. Report no request IDs, text or model names.
 
+## Snapshot recovery
+
+The Python and Swift clients open `state.json` as a regular file, reject symbolic links and snapshots larger than 1 MiB, and avoid waiting for a pipe writer. They release pacing if the read fails and retry on the next budget refresh. The Python status tool reports offline during that gap. Swift desktop adapters discard the previous workload mapping on idle or an invalid refresh so a later job cannot report steps against a removed app.
+
 ## CPU workers
 
 Version 1 adds an independent shared lock named `cpu-ID.lock` and a separate `cpuTargets` dictionary with the same freshness and validation rules. Hold that lock only during busy CPU phases. GPU-only clients can ignore both. CPU-only work must never acquire the GPU lock. Overlapping pipelines may use both on separate workers. Avoid nesting CPU and GPU sleeps around one unit of work. An older coordinator has no CPU targets, so the CPU worker runs freely.

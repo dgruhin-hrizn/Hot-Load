@@ -12,6 +12,7 @@ from unittest.mock import patch
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / 'Adapters'))
 from gpucoord import Client
+from hotload import status
 import omlx_adapter
 
 BINARY = PROJECT / "build/Hot Load.app/Contents/MacOS/GPUCoordinator"
@@ -54,6 +55,37 @@ class Tests(unittest.TestCase):
                 self.assertIsNone(c.budget())
         with self.assertRaises(ValueError):
             Client("../escape",self.root)
+
+    def test_snapshot_failure_and_recovery(self):
+        path = self.root / "state.json"
+        valid = json.dumps(dict(self.state(demo=30),cpuTargets={"demo":40})).encode()
+        target = self.root / "other.json"
+        target.write_bytes(valid)
+        with Client("demo", self.root) as gpu, Client("demo", self.root, "cpu") as cpu:
+            for bad in ("link", "large", "nested", "boolean"):
+                if bad == "link":
+                    path.symlink_to(target)
+                elif bad == "large":
+                    path.write_bytes(valid + b" " * (1 << 20))
+                elif bad == "nested":
+                    path.write_bytes(b"[" * 10000 + b"]" * 10000)
+                else:
+                    self.write("state.json",dict(self.state(demo=30),version=True))
+                gpu.next_check = cpu.next_check = 0
+                self.assertIsNone(gpu.budget())
+                self.assertIsNone(cpu.budget())
+                self.assertEqual(status(self.root), {"offline":True})
+                path.unlink()
+            os.mkfifo(path)
+            subprocess.run([sys.executable,"-B","-c",
+                "from pathlib import Path;import sys;from hotload import status;"
+                "assert status(Path(sys.argv[1])) == {'offline':True}",self.root],
+                cwd=PROJECT/"Adapters",check=True,timeout=3)
+            self.write("state.json",dict(self.state(demo=30),cpuTargets={"demo":40}))
+            gpu.next_check = cpu.next_check = 0
+            self.assertEqual((gpu.budget(),cpu.budget()),(30,40))
+        self.assertIsNone(gpu.budget())
+        self.assertIsNone(cpu.budget())
 
     def test_pause_evidence_must_restart_after_off(self):
         row = dict(id="worker", name="Test", source="client", weight=100, cpuMax=50, gpuMax=40)

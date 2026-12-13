@@ -61,17 +61,35 @@ public final class GPUClient {
 
     public func idle() {
         if fd >= 0 { close(fd); fd = -1 }
+        workloadID = nil
         cached = 100
         refresh = 0
     }
     deinit { idle() }
+
+    private func snapshot() -> Data? {
+        let f = open(root.appendingPathComponent("state.json").path,
+                     O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard f >= 0 else { return nil }
+        defer { close(f) }
+        var info = stat()
+        guard fstat(f,&info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size > 0, info.st_size <= 1_048_576 else { return nil }
+        let size = Int(info.st_size)
+        var data = Data(count:size + 1)
+        let count = data.withUnsafeMutableBytes { read(f,$0.baseAddress,size + 1) }
+        guard count == size else { return nil }
+        data.removeLast()
+        return data
+    }
 
     public func budget() -> Int {
         guard fd >= 0 else { return 100 }
         guard clock.systemUptime >= refresh else { return cached }
         refresh = clock.systemUptime + 0.05
         cached = 100
-        guard let data = try? Data(contentsOf:root.appendingPathComponent("state.json")),
+        workloadID = nil
+        guard let data = snapshot(),
               let state = try? JSONDecoder().decode(State.self,from:data), state.version == 1,
               (0...2).contains(Date().timeIntervalSince1970 - state.timestamp),
               let workload = isApplication ? state.includedApps?[id] : id,
