@@ -20,22 +20,20 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
-## Did my worker actually pause?
+## Did my worker actually pause? · 1.1.2 preview
 
-From a checkout, double-click [Check Hot Load.command](Tools/Check%20Hot%20Load.command) while your jobs overlap. With Python 3 installed, it samples the local coordinator for 15 seconds, saves a private HTML report in your home folder and opens it. The check does not contact servers or change settings. You can also run the following from the repository root.
+Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.
 
-```sh
-python3 -I -B Tools/doctor.py --seconds 20 --show-ids --output check.html
-```
+![Native pacing results with simulated workloads](Docs/dashboard-diagnostics.png)
 
-Open check.html. The optional flag prints the mapping between worker numbers and workload IDs only in Terminal. The report omits names, IDs, timestamps, paths and prompts. Review the remaining activity patterns and timings before sharing.
+- **Pause reported** means a limited worker reported a recent wait. The same wait can appear for two seconds. Sample counts describe the evidence available over time, not distinct pauses or measured GPU utilization.
+- **Unconfirmed** means the worker had a limit but reported no recent pause. Check the adapter while work is sustained.
+- **Demand only** means this app can ask participating peers to yield. The signal cannot confirm pacing for the app itself.
+- **Unrestricted** means no pause was requested. **Idle** means there was no active target. **No data** marks a missed scheduler sample.
 
-- **Demand only** means this workload can ask participating peers to yield. It cannot confirm pacing for itself.
-- **Limit unconfirmed** means a target is below 100% and no recent pause was reported. Check the adapter while work is sustained.
-- **Pause reported** confirms a recent measured wait. A sample can remain visible for two seconds. The counts describe sampled evidence, not distinct pauses or measured GPU utilization.
-- **Unknown** means a missing, invalid or stale heartbeat. Idle means there was a fresh heartbeat without an active target for that worker.
+Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s in development · 1.1.1
+## What’s in development · 1.1.2
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
 

@@ -26,6 +26,10 @@ struct SettingsPanel: View {
                 if !model.renderLog.path.isEmpty {
                     Button("Disconnect " + URL(fileURLWithPath:model.renderLog.path).lastPathComponent) { model.setRenderLog("") }.font(.caption)
                 }
+                row("Pacing diagnostics","stethoscope","Check which workers actually paused while jobs overlapped.") {
+                    model.dashboardPage = .diagnostics
+                    model.openDashboard?()
+                }
                 row("Open integration guide","book","Read the setup instructions bundled with the app.") {
                     if let file = Bundle.main.url(forResource:"Guide",withExtension:"txt") { NSWorkspace.shared.open(file) }
                 }

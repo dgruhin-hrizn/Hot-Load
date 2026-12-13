@@ -147,7 +147,7 @@ struct Utilities:View {
             HStack {
                 Button("Export priorities…") { save(false) }
                 Button("Import priorities…") { restore() }
-                Button("Save anonymous report…") { save(true) }
+                Button("Save system counts…") { save(true) }
             }
             Text("Priorities include workload IDs, limits, goals, sharing and thermal settings. Reports contain counts and mode only. Both stay on your Mac until you share them.").foregroundColor(muted)
             Divider()

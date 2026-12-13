@@ -46,7 +46,7 @@ Memory history and the resident sizes of watched app processes stay in memory. T
 
 Daily update checks are off by default. Checking now or opting in sends an HTTPS request to api.github.com for the latest release tag. GitHub sees your IP address and normal HTTP metadata. No workload data is attached. Direct installations can also opt in to verified updates on idle quit.
 
-The report exports counts and mode. Priority exports also include workload IDs and scheduling preferences. Inspect files before sharing. The optional stdio agent exposes IDs, budgets and measurements to its host, which may forward them to a model provider. Only enable requests with a trusted host. Requests can change other jobs’ budgets for up to a minute per call and can be renewed.
+Save system counts exports counts and mode. The optional pacing check keeps a single timeline in memory until you clear it, run a new check or quit. Its text export replaces workload names and IDs with worker numbers. It includes relative timing, CPU and GPU targets and reported waits. Activity patterns may be recognizable. Priority exports also include workload IDs and scheduling preferences. Inspect files before sharing. The optional stdio agent exposes IDs, budgets and measurements to its host, which may forward them to a model provider. Only enable requests with a trusted host. Requests can change other jobs’ budgets for up to a minute per call and can be renewed.
 
 ## Optional 1.1 features
 

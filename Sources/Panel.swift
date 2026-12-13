@@ -20,6 +20,7 @@ final class Controller: ObservableObject {
     let engine: Engine
     @Published var policy: Policy
     @Published var snap = Snapshot()
+    @Published var pacingCheck = PacingCheck()
     private var usage = CPUUsage()
     private(set) var cpuLoad: Int?
     @Published var cpuHistory: [Int] = []
@@ -155,6 +156,7 @@ final class Controller: ObservableObject {
             for (id,session) in relays where !policy.apps.contains(where:{ $0.id == id && $0.port == session.port }) { disconnect(id) }
             let effective = automation.resolve(policy,snapshot:snap,now:Date())
             let now = try engine.tick(effective)
+            if pacingCheck.running { pacingCheck.record(now,policy:effective) }
             boost.tick(now,policy:thermal,settings:fanSettings)
             let snapshotChanged = now != snap
             if snapshotChanged { snap = now }
@@ -172,7 +174,10 @@ final class Controller: ObservableObject {
                 objectWillChange.send()
             }
             if snapshotChanged || cpuLoad != previousCPU { onTick?(snap) }
-        } catch { message = error.localizedDescription }
+        } catch {
+            if pacingCheck.running { pacingCheck.record(nil,policy:policy) }
+            message = error.localizedDescription
+        }
     }
     func chooseIncludedApp() {
         let picker = NSOpenPanel()

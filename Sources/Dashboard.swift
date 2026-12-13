@@ -86,6 +86,7 @@ struct Dashboard:View {
                         }
                     case .fleet: FleetPanel()
                     case .diagnostics:
+                        PacingPanel(model:model)
                         Utilities(model:model)
                         Connections(model:model)
                     }

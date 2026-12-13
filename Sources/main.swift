@@ -160,6 +160,18 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let page = DashboardPage.allCases.first { args.contains("--dashboard-" + $0.rawValue.lowercased()) }
         controller.dashboardPage = page ?? .overview
         if page == .performance { controller.memorySamples = [MemoryReading()] }
+        if page == .diagnostics && args.contains("--results") {
+            let start = Date()
+            controller.pacingCheck.begin(seconds:15,now:start)
+            for i in 0...60 {
+                var snap = Snapshot(targets:["comfyui":100],clients:["comfyui"])
+                if (10..<52).contains(i) {
+                    snap.targets = ["comfyui":40,"omlx":60]
+                    if i > 12 { snap.gpuPauseMS = ["comfyui":12.5] }
+                }
+                controller.pacingCheck.record(snap,policy:controller.policy,now:start.addingTimeInterval(Double(i)/4))
+            }
+        }
         let card = NSHostingView(rootView:Dashboard(model:controller))
         let view:NSView = page == nil ? host.view : card
         let size = page == nil ? view.fittingSize : NSSize(width:1150,height:745)
