@@ -15,7 +15,7 @@ December 12, 2026 · one Apple Silicon Mac Studio. The tests used temporary stat
 | ComfyUI | Separate pacing plugin test suite, step and pause telemetry | No live workflow or render timing run |
 | LM Studio, Jan, vLLM/Metal, Draw Things | Fixture responses, metrics or compatible request routes | No live app runs |
 | SDKs | Swift, C++, Rust and Python lease, pacing or expiration tests | Version 1 contract only |
-| CPU launcher | Separate CPU budgets and child rescue | Applies to opted-in workers |
+| CPU launcher | Concurrent FFmpeg encodes, independent CPU/GPU targets and child rescue | Applies to opted-in workers |
 | Agents | Stdio handshake, tool discovery, read-only access, invalid IDs, bounded demand, timeout and disconnect | Tested with a local protocol harness |
 | macOS | Dashboard previews, signed app replacement, live status and unchanged policy | No login item registration, sleep cycle or cross-device testing |
 | Cooling | Simulated faults and handback, read-only fan mode observations before and after upgrade | No hardware writes |
@@ -52,6 +52,10 @@ For latency-sensitive work, try **Keep at full speed** on the interactive worker
 ## CPU encoding
 
 Run `python3 -B Tools/live_encode.py` with FFmpeg and libx264 installed. The installed signed app completed a 180-frame 720p encode in 0.71, 1.14 and 0.71 seconds at 100%, 50% and 100% CPU targets. All three files were byte-identical. The test checks for actual wait telemetry and idle release.
+
+The local suite also runs two simultaneous FFmpeg encodes when libx264 is available. With no CPU caps, it checks that the first encoder starts at 100%, both report pauses at 25% and 75% targets, and the survivor returns to 100% without stale pause evidence. The test compares both 480-frame outputs byte for byte and checks idle release. Synthetic GPU leases hold the opposite 75% and 25% split throughout. This verifies independent scheduling decisions and CPU waits. It does not measure GPU execution or guarantee a CPU utilization percentage.
+
+After building, run just this check with `python3 -B -m unittest discover -s Tests -p test_encode_sharing.py -v`. It uses a private coordinator, a temporary home and generated video. It skips when FFmpeg or libx264 is missing.
 
 ## 1.1 development checks
 
