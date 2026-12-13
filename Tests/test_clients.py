@@ -224,8 +224,22 @@ class Tests(unittest.TestCase):
 
     def test_splash(self):
         self.write("state.json",self.state(omlx=25))
+        subprocess.run([PROJECT/'build/test-gate',"cancel"],check=True,
+                       env=dict(os.environ,HOME=str(self.home),GPU_COORDINATOR_SPLASH="1"))
+        self.assertFalse((self.root/"pause-gpu-omlx").exists())
         subprocess.run([PROJECT / 'build/test-gate'], check=True,
                        env=dict(os.environ, HOME=str(self.home), GPU_COORDINATOR_SPLASH="1"))
+        pause = self.root / "pause-gpu-omlx"
+        self.assertEqual(float(pause.read_text().split()[1]),30)
+        self.assertEqual(pause.stat().st_mode & 0o077,0)
+
+    def test_splash_invalid_heartbeat(self):
+        # A freshly copied file can carry an old heartbeat.
+        for stamp in (time.time()-10,time.time()+30,None,"invalid",True,float("nan")):
+            self.write("state.json",dict(self.state(omlx=25),timestamp=stamp))
+            subprocess.run([PROJECT/'build/test-gate',"unrestricted"],check=True,
+                           env=dict(os.environ,HOME=str(self.home),GPU_COORDINATOR_SPLASH="1"))
+            self.assertFalse((self.root/"pause-gpu-omlx").exists())
 
     def test_live_coordinator(self):
         proc = subprocess.Popen([BINARY, "--serve", "--test-directory", self.root])
@@ -250,6 +264,13 @@ class Tests(unittest.TestCase):
                     self.assertEqual(c.budget(),75)
                     subprocess.run([PROJECT/'build/test-gate'],check=True,
                         env=dict(os.environ,HOME=str(self.home),GPU_COORDINATOR_SPLASH="1"))
+                    for _ in range(40):
+                        snap = json.loads((self.root/"state.json").read_bytes())
+                        if snap.get("gpuPauseMS",{}).get("omlx") == 30:
+                            break
+                        time.sleep(.025)
+                    else:
+                        self.fail("Splash pause did not reach the coordinator")
                     with Client("omlx",self.root,role="request"):
                         check(comfyui=75,omlx=25)
                 check(comfyui=100)

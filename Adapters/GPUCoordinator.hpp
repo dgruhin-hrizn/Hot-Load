@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
 #include <optional>
@@ -23,6 +24,27 @@ class GPUCoordinatorGate {
   double completed_ = 0;
   double cost_ = 0;
   std::optional<double> wake_;
+  std::optional<double> waitStart_;
+  std::chrono::steady_clock::time_point nextReport_{};
+
+  static double wall() {
+    return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+  }
+
+  void reportWait(double milliseconds) {
+    const auto now = std::chrono::steady_clock::now();
+    if (!(milliseconds > 0 && milliseconds <= 100) || now < nextReport_) return;
+    nextReport_ = now + std::chrono::milliseconds(500);
+    const auto path = root_ + "/pause-gpu-omlx";
+    auto temp = path + ".XXXXXX";
+    const int fd = mkstemp(temp.data());
+    if (fd < 0) return;
+    char data[96];
+    const int n = std::snprintf(data, sizeof data, "%.6f %.6f\n", wall(), milliseconds);
+    const bool ok = n > 0 && size_t(n) < sizeof data && write(fd, data, n) == n;
+    close(fd);
+    if (!ok || rename(temp.c_str(), path.c_str()) != 0) unlink(temp.c_str());
+  }
 
   int readBudget() const {
     char buf[16384];
@@ -32,15 +54,20 @@ class GPUCoordinatorGate {
     const bool ok = !fstat(fd, &st) && S_ISREG(st.st_mode);
     const auto n = ok ? read(fd, buf, sizeof(buf)) : -1;
     close(fd);
-    if (n <= 0 || size_t(n) >= sizeof(buf)) return 100;
-    const auto now = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-    const double age = now - double(st.st_mtimespec.tv_sec) - double(st.st_mtimespec.tv_nsec) / 1e9;
-    if (age < 0 || age > 2) return 100;
+    if (n <= 0 || size_t(n) >= sizeof(buf) || n != st.st_size) return 100;
+    buf[n] = 0;
     // The v1 writer emits compact, sorted JSON. Unknown encodings fail open.
     const std::string_view state(buf, n);
-    if (!state.ends_with("\"version\":1}")) return 100;
+    constexpr std::string_view tail = ",\"version\":1}";
+    constexpr std::string_view field = ",\"timestamp\":";
+    const auto stamp = state.rfind(field);
+    if (!state.starts_with('{') || !state.ends_with(tail) || stamp == state.npos) return 100;
+    const char *number = buf + stamp + field.size();
+    char *endStamp = nullptr;
+    const double age = wall() - std::strtod(number, &endStamp);
+    if (!(age >= 0 && age <= 2) || *endStamp != ',') return 100;
     auto start = state.find("\"targets\":{");
-    if (start == state.npos) return 100;
+    if (start == state.npos || state.find('}', start) >= stamp) return 100;
     const auto dict = state.substr(start, state.find('}', start) - start);
     auto key = dict.find("\"omlx\":");
     if (key == dict.npos) return 100;
@@ -67,6 +94,7 @@ public:
     cost_ = refresh_ = 0;
     budget_ = 100;
     wake_.reset();
+    waitStart_.reset();
   }
   void submitted(double now) { started_ = now; }
   void completed(double now) {
@@ -75,6 +103,7 @@ public:
   }
   std::optional<double> wake() const { return wake_; }
   bool defer(double now, bool busy) {
+    const auto previousWake = wake_;
     wake_.reset();
     if (root_.empty()) return false;
     if (!busy) { idle(); return false; }
@@ -88,7 +117,14 @@ public:
       refresh_ = now + 50;
     }
     const double delay = std::min(100.0, cost_ * (100 - budget_) / budget_);
-    if (now >= completed_ + delay) return false;
+    if (now >= completed_ + delay) {
+      // Only count a completed deferral, excluding late event-loop wakeups.
+      if (waitStart_ && previousWake && budget_ < 100)
+        reportWait(std::min(now, *previousWake) - *waitStart_);
+      waitStart_.reset();
+      return false;
+    }
+    if (!waitStart_) waitStart_ = now;
     wake_ = std::min(completed_ + delay, refresh_);
     return true;
   }

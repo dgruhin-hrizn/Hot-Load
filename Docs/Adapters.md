@@ -68,6 +68,8 @@ For native oMLX, [the optional launcher](../Adapters/run_omlx.py) wraps the Engi
 
 For [Splash](https://github.com/incoai/splash), use a clean, separate 1.7.5 or 1.8.0 source checkout. Run `python3 Adapters/prepare_splash.py /path/to/checkout`, inspect the changes and build per upstream instructions. Enable the gated runtime with `GPU_COORDINATOR_SPLASH=1`. The C++20 gate checks completion timing and schedules a deferred wake rather than blocking completion handling. The native and Splash hooks use the shared `omlx` ID. These adapters are version-specific. Do not edit a signed app bundle.
 
+The Splash gate checks the coordinator heartbeat inside the snapshot. An old snapshot copied into place cannot renew a limit. Completed deferrals report elapsed wait time under the shared `omlx` ID at most twice per second. Idle cancellation and time past the scheduled wake are excluded. Diagnostics cannot distinguish Splash from another adapter using that same ID. Existing patched builds need a rebuild to emit this evidence.
+
 The release tests use synthetic fixtures for oMLX, Splash, LM Studio and vLLM. Tests of the relay cover local streaming and a standalone Ollama server. Compatibility of individual third-party UI clients depends on the routes they call.
 
 ## Hot Load 1.0 dashboard
