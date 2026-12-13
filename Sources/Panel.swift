@@ -93,7 +93,7 @@ final class Controller: ObservableObject {
     var base: [Workload]?
     var policyChecked = Date.distantPast
     var renderLog = RenderLog()
-    var lastStepStamps = [String:Double]()
+    var sessionSamples = SessionSamples()
     var wasSharing: Bool?
     var memorySamples = [MemoryReading]()
     var dashboardVisible = false
@@ -169,6 +169,12 @@ final class Controller: ObservableObject {
             let effective = automation.resolve(policy,snapshot:snap,now:Date())
             let now = try engine.tick(effective)
             let sampledAt = Date()
+            if sampledAt < lastPoint {
+                measurements.removeAll()
+                transitions.removeAll()
+                wasSharing = nil
+            }
+            sessionSamples.observe(now,rateStamps:engine.observedRateStamps,at:sampledAt)
             timeline.observe(now,policy:effective,at:sampledAt)
             renderLog.observeTarget(now,at:sampledAt)
             if pacingCheck.running { pacingCheck.record(now,policy:effective) }
@@ -183,12 +189,18 @@ final class Controller: ObservableObject {
                     history = Array((history + [load]).suffix(60))
                 }
                 lastPoint = sampledAt
-                recordSession(now,at:lastPoint)
+                let fresh = recordSession(now,at:lastPoint)
                 var steps = [String:ActivityTimeline.Step]()
-                for point in measurements.reversed().prefix(while: { $0.time == sampledAt }) where point.metric != "tok/s" {
-                    steps[point.app] = .init(seconds:point.value,estimated:point.metric == "s/it")
+                var chart = now
+                chart.rates.removeAll()
+                for point in fresh where point.time >= (timeline.started ?? sampledAt) {
+                    if point.metric == "tok/s" {
+                        chart.rates[point.app] = point.value
+                    } else {
+                        steps[point.app] = .init(seconds:point.value,estimated:point.metric == "s/it")
+                    }
                 }
-                timeline.sample(now,cpu:cpuLoad,steps:steps,at:sampledAt)
+                timeline.sample(chart,cpu:cpuLoad,steps:steps,at:sampledAt)
                 sampleMemory()
                 logActivity(at:lastPoint)
                 objectWillChange.send()

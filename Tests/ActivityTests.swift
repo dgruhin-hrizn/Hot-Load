@@ -5,6 +5,34 @@ func testActivityTimeline() throws {
     var policy = Policy()
     policy.apps[0].name = "Secret name"
     let epoch = Date(timeIntervalSince1970:1850000000)
+    var session = SessionSamples()
+    var reading = Snapshot(targets:["omlx":100],rates:["omlx":80])
+    let base = epoch.timeIntervalSince1970
+    session.observe(reading,rateStamps:["omlx":base],at:epoch)
+    reading.targets = ["omlx":50,"comfyui":50]
+    session.observe(reading,rateStamps:["omlx":base],at:epoch.addingTimeInterval(0.25))
+    let solo = session.take()
+    precondition(solo.count == 1 && !solo[0].competing && solo[0].time == epoch)
+    session.observe(reading,rateStamps:["omlx":base],at:epoch.addingTimeInterval(1))
+    precondition(session.take().isEmpty)
+    // An identical rate with a new timestamp is a real sample. A step and a
+    // rate with the same producer timestamp remain separate measurements.
+    reading.stepTimestamps = ["omlx":base+1]
+    reading.stepSeconds = ["omlx":0.9]
+    session.observe(reading,rateStamps:["omlx":base+1],at:epoch.addingTimeInterval(1.25))
+    reading.targets = ["omlx":100]
+    session.observe(reading,rateStamps:["omlx":base+1],at:epoch.addingTimeInterval(1.5))
+    let shared = session.take()
+    precondition(Set(shared.map(\.metric)) == ["tok/s","s/step"] && shared.allSatisfy { $0.competing })
+    session.observe(reading,rateStamps:["omlx":base+1.75],at:epoch.addingTimeInterval(1.75))
+    reading.rates["omlx"] = 105
+    session.observe(reading,rateStamps:["omlx":base+2],at:epoch.addingTimeInterval(2))
+    precondition(session.take().map(\.value) == [105])
+    session.observe(reading,rateStamps:["omlx":base+1.75],at:epoch.addingTimeInterval(2.25))
+    precondition(session.take().isEmpty)
+    session.observe(reading,rateStamps:["omlx":base],at:epoch)
+    precondition(session.take().map(\.metric) == ["tok/s"])
+    print("PASS distinct readings, unchanged rates, batched measurements and solo versus concurrent attribution")
     let gpu = ActivityTimeline.Lane(id:"comfyui",cpu:false)
     let cpu = ActivityTimeline.Lane(id:"comfyui",cpu:true)
     let observer = ActivityTimeline.Lane(id:"omlx",cpu:false)

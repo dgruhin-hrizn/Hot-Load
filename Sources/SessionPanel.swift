@@ -2,15 +2,6 @@ import SwiftUI
 import Charts
 import AppKit
 
-struct SessionPoint: Identifiable {
-    let id = UUID()
-    let time: Date
-    let app: String
-    let value: Double
-    let metric: String
-    var competing = false
-}
-
 struct SharingChange: Identifiable {
     let id = UUID()
     let time: Date
@@ -18,7 +9,7 @@ struct SharingChange: Identifiable {
 }
 
 extension Controller {
-    func recordSession(_ state: Snapshot, at now:Date) {
+    func recordSession(_ state: Snapshot, at now:Date) -> [SessionPoint] {
         let cutoff = now.addingTimeInterval(-900)
         measurements.removeAll { $0.time < cutoff }
         transitions.removeAll { $0.time < cutoff }
@@ -28,23 +19,19 @@ extension Controller {
             wasSharing = shared
         }
         renderLog.poll(now:now)
-        func append(_ id:String, _ value:Double, _ metric:String) {
-            measurements.append(.init(time:now,app:id,value:value,metric:metric,competing:state.targets.count > 1))
-        }
-        for (id,rate) in state.rates { append(id,rate,"tok/s") }
-        for (id,seconds) in state.stepSeconds ?? [:] {
-            if let stamp = state.stepTimestamps?[id], stamp != lastStepStamps[id] {
-                append(id,seconds,"s/step")
-                lastStepStamps[id] = stamp
-            }
-        }
+        var fresh = sessionSamples.take()
         if policy.apps.contains(where:{ $0.id == "comfyui" }), state.stepSeconds?["comfyui"] == nil,
+           !fresh.contains(where:{ $0.app == "comfyui" && $0.metric == "s/step" }),
            let reading = renderLog.step {
+            let seconds:Double, unit:String
             switch reading {
-            case .measured(let seconds): append("comfyui",seconds,"s/step")
-            case .estimate(let seconds): append("comfyui",seconds,"s/it")
+            case .measured(let value): seconds = value; unit = "s/step"
+            case .estimate(let value): seconds = value; unit = "s/it"
             }
+            fresh.append(.init(time:now,app:"comfyui",value:seconds,metric:unit,competing:state.targets.count > 1))
         }
+        measurements.append(contentsOf:fresh)
+        return fresh
     }
 
     func connection(_ app:Workload,cpu:Bool) -> String {
@@ -129,7 +116,7 @@ struct SessionPanel: View {
             }
             if desktop && !model.measurements.isEmpty {
                 Text("Samples by workload · last 15 minutes").font(.headline)
-                Text("Averages include every observed sample for this app. Model changes and render stages can affect rates.").foregroundColor(.secondary)
+                Text("Each second includes the latest new reading per metric. Cached readings count once. Model changes and render stages can affect averages.").foregroundColor(.secondary)
                 Grid(alignment:.leading,horizontalSpacing:28,verticalSpacing:6) {
                     GridRow {
                         Text("Workload"); Text("Metric"); Text("Alone"); Text("Concurrent")

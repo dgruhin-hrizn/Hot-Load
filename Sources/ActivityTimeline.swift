@@ -49,6 +49,7 @@ struct ActivityTimeline {
     private(set) var truncated:Date?
     private var previous = [Lane:Decision]()
     private var lastTick:Date?
+    private(set) var started:Date?
     private var interrupted = false
     private var serial = 0
     mutating func interrupt() { interrupted = true }
@@ -58,6 +59,7 @@ struct ActivityTimeline {
     mutating func observe(_ snap:Snapshot, policy:Policy, at time:Date) {
         if let lastTick, time < lastTick { clear() }
         let gap = interrupted || lastTick.map { time.timeIntervalSince($0) > 2 } == true
+        if started == nil { started = time }
         lastTick = time
         var current = [Lane:Decision]()
         for app in policy.apps {

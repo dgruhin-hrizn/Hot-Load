@@ -1,6 +1,57 @@
 import Foundation
 import Darwin
 
+struct SessionPoint: Identifiable {
+    let id = UUID()
+    let time: Date
+    let app: String
+    let value: Double
+    let metric: String
+    var competing = false
+}
+
+/// The scheduler can see one report on many ticks, including across a change
+/// in competition. Retain the original observation time and peer state.
+struct SessionSamples {
+    private struct Key:Hashable {
+        let app:String
+        let metric:String
+    }
+    private var stamps = [Key:Double]()
+    private var pending = [Key:SessionPoint]()
+    private var lastTick:Date?
+
+    mutating func observe(_ state:Snapshot, rateStamps:[String:Double], at now:Date) {
+        if let lastTick, now < lastTick || now.timeIntervalSince(lastTick) > 3 {
+            stamps.removeAll()
+            pending.removeAll()
+        }
+        lastTick = now
+        // No producer sample remains eligible beyond the three-second step TTL.
+        stamps = stamps.filter { now.timeIntervalSince1970 - $0.value <= 3 }
+        for (id,rate) in state.rates {
+            record(id,"tok/s",rate,rateStamps[id],now,state.targets.count > 1)
+        }
+        for (id,seconds) in state.stepSeconds ?? [:] {
+            record(id,"s/step",seconds,state.stepTimestamps?[id],now,state.targets.count > 1)
+        }
+    }
+
+    private mutating func record(_ app:String,_ metric:String,_ value:Double,_ stamp:Double?,_ now:Date,_ competing:Bool) {
+        let key = Key(app:app,metric:metric)
+        guard let stamp, stamp.isFinite, (0...3).contains(now.timeIntervalSince1970-stamp),
+              stamp > (stamps[key] ?? -.infinity),
+              value.isFinite, value > 0 else { return }
+        stamps[key] = stamp
+        pending[key] = SessionPoint(time:now,app:app,value:value,metric:metric,competing:competing)
+    }
+
+    mutating func take() -> [SessionPoint] {
+        defer { pending.removeAll(keepingCapacity:true) }
+        return pending.values.sorted { $0.time < $1.time }
+    }
+}
+
 /// Incremental, read-only input for an existing ComfyUI process. Start at EOF.
 struct RenderLog {
     var path: String = ""

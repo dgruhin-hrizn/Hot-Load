@@ -180,7 +180,7 @@ In this example, ComfyUI is asked to run at **40%** of worker time because oMLX 
 
 #### Reading session performance
 
-**Latest measurements** shows the most recent value and time for each metric. Choose **View charts** when samples appear to explore up to 15 minutes of history held in memory. Choose **Show latest** to return. Each dot is a reading. The value and time beneath each chart identify the latest sample from that workload. A gap means Hot Load received no measurement during that interval.
+**Latest measurements** shows the most recent value and time for each metric. Choose **View charts** when samples appear to explore up to 15 minutes of history held in memory. Choose **Show latest** to return. Each dot is the latest new reading per worker and metric in a sampling interval of about one second. Repeated reads of a cached report count once. The Alone and Concurrent columns use the GPU workload mix when Hot Load first saw that report. The value and time beneath each chart identify the latest sample from that workload. A gap means Hot Load received no measurement during that interval.
 
 | Reading | How to use it |
 | --- | --- |

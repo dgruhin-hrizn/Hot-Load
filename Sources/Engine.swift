@@ -149,6 +149,8 @@ final class Engine {
     private var thermalController = ThermalController()
     private let sensors = ThermalMonitor()
     private var lastIdle = [String:Double]()
+    // Local chart bookkeeping only. Keep producer timestamps out of state.json.
+    private(set) var observedRateStamps = [String:Double]()
     private var limitedSince = [String:Double]()
     let discovery: Discovery
     var lab = false
@@ -381,6 +383,7 @@ final class Engine {
             last = snap
             lastWrite = now
         }
+        observedRateStamps = rateStamps
         limitedSince = windows
         return snap
     }
