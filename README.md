@@ -180,6 +180,8 @@ In this example, ComfyUI is asked to run at **40%** of worker time because oMLX 
 
 #### Reading session performance
 
+**Median generation speed during overlap** compares each concurrent token reading with its own learned solo rate for the same model, engine and phase. For example, 10 tok/s against a solo rate of 10 and 100 tok/s against 200 give 100% and 50%. Their median is 75%. The matched count shows how many readings had a usable baseline. Unmatched readings remain in the raw averages. Values above 100% are possible. The percentage describes observed speed during overlap and cannot establish what caused a change.
+
 **Latest measurements** shows the most recent value and time for each metric. Choose **View charts** when samples appear to explore up to 15 minutes of history held in memory. Choose **Show latest** to return. Each dot is the latest new reading per worker and metric in a sampling interval of about one second. Repeated reads of a cached report count once. The Alone and Concurrent columns use the GPU workload mix when Hot Load first saw that report. The value and time beneath each chart identify the latest sample from that workload. A gap means Hot Load received no measurement during that interval.
 
 | Reading | How to use it |

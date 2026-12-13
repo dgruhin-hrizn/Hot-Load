@@ -81,6 +81,41 @@ struct SessionPanel: View {
         let mean = points.reduce(0.0) { $0 + $1.value } / Double(points.count)
         return String(format:"%.1f  ·  %d samples",mean,points.count)
     }
+    @ViewBuilder private var overlapSummary:some View {
+        let rows = model.policy.apps.compactMap { app in
+            OverlapSpeed(model.measurements,app:app.id).map { (app:app,speed:$0) }
+        }
+        if !rows.isEmpty {
+            VStack(alignment:.leading,spacing:7) {
+                HStack {
+                    Text("Median generation speed during overlap").font(.headline)
+                    Spacer()
+                    Button("View activity") { model.dashboardPage = .activity }
+                        .help("Inspect targets, reported pauses and rates on the same timeline.")
+                }
+                ForEach(rows,id:\.app.id) { row in
+                    HStack {
+                        Text(row.app.name).bold().lineLimit(1).help(row.app.name)
+                        Spacer()
+                        if let median = row.speed.median {
+                            Text(median.formatted(.percent.precision(.fractionLength(0))) + " of solo speed")
+                                .bold().monospacedDigit()
+                        } else {
+                            Text("No matching solo rate").foregroundColor(muted)
+                        }
+                        Text("\(row.speed.matched) of \(row.speed.total) matched")
+                            .monospacedDigit().foregroundColor(muted).frame(minWidth:135,alignment:.trailing)
+                    }
+                }
+                Text("Each matched reading uses its own learned solo rate for the same model, engine and phase. Unmatched readings stay in the raw averages.")
+                    .font(.caption).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
+                if rows.contains(where:{ $0.speed.matched == 0 }) {
+                    Button("Review solo learning in Automation") { model.dashboardPage = .automation }
+                        .buttonStyle(.link).help("Learning requires Adaptive mode, tagged rates and an uncapped solo run.")
+                }
+            }.surface()
+        }
+    }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
@@ -115,6 +150,7 @@ struct SessionPanel: View {
                 }
             }
             if desktop && !model.measurements.isEmpty {
+                overlapSummary
                 Text("Samples by workload · last 15 minutes").font(.headline)
                 Text("Each second includes the latest new reading per metric. Cached readings count once. Model changes and render stages can affect averages.").foregroundColor(.secondary)
                 Grid(alignment:.leading,horizontalSpacing:28,verticalSpacing:6) {

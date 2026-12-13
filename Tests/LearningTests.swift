@@ -1,6 +1,24 @@
 import Foundation
 
 func testLearning() throws {
+    func sample(_ value:Double,_ reference:Double?,id:String = "chat",metric:String = "tok/s",shared:Bool = true) -> SessionPoint {
+        SessionPoint(time:Date(),app:id,value:value,metric:metric,competing:shared,soloReference:reference)
+    }
+    var points = [sample(100,100,shared:false),sample(100,100,id:"other"),sample(10,100,metric:"s/step"),
+                  sample(.nan,100),sample(0,100)]
+    precondition(OverlapSpeed(points,app:"chat") == nil)
+    points += [sample(50,nil),sample(60,0),sample(10,.infinity)]
+    let unknown = OverlapSpeed(points,app:"chat")!
+    precondition(unknown.total == 3 && unknown.matched == 0 && unknown.median == nil)
+    // A slow model at full speed and a fast model at half speed should
+    // contribute equally, regardless of their different raw token counts.
+    points += [sample(10,10),sample(100,200)]
+    let mixed = OverlapSpeed(points,app:"chat")!
+    precondition(mixed.total == 5 && mixed.matched == 2 && mixed.median == 0.75)
+    points.append(sample(250,100))
+    precondition(OverlapSpeed(points,app:"chat")?.median == 1)
+    precondition(OverlapSpeed([sample(120,100)],app:"chat")?.median == 1.2)
+    print("PASS per-reading solo normalization, mixed models, missing coverage and median speed")
     var cache = SoloReference()
     for i in 0..<64 {
         _ = cache.observe(key:"model-\(i)",stamp:Double(i),rate:100,now:Double(i),solo:true)

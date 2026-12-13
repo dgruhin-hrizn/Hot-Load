@@ -74,7 +74,8 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
             for i in 0..<48 {
                 let time = end.addingTimeInterval(Double(i-47)*10)
                 let sharing = i >= 16 && i < 36
-                controller.measurements.append(.init(time:time,app:"omlx",value:(sharing ? 88 : 150) + 5*sin(Double(i)),metric:"tok/s",competing:sharing))
+                controller.measurements.append(.init(time:time,app:"omlx",value:(sharing ? 88 : 150) + 5*sin(Double(i)),metric:"tok/s",competing:sharing,
+                    soloReference:args.contains("--learning") && i >= 19 ? 150 : nil))
                 if i % 4 == 0 { controller.measurements.append(.init(time:time,app:"comfyui",value:(sharing ? 16 : 9)+sin(Double(i)),metric:"s/step",competing:sharing)) }
             }
             controller.transitions = [.init(time:end.addingTimeInterval(-310),shared:true),.init(time:end.addingTimeInterval(-120),shared:false)]

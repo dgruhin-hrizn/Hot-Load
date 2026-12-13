@@ -103,3 +103,6 @@ Keep one job running after the other finishes. Compare the final shared target w
 
 Activity timeline
 Open Dashboard → Activity. Choose 1, 5 or 15 minutes. Hover across the graphs, click to pin a moment or select a scheduling change. A selected change shows its first matching sample and the delay. Blank readings mean no matching sample was captured. Go live follows new samples. Worker percentages are targets or reservations. Mint marks indicate a recent reported pause. Step dots represent individual reports. Missing values appear as dashes. Export includes up to 15 minutes with numbered workers. Clear discards only this timeline.
+
+Comparing generation speeds
+In Dashboard → Performance, check Median generation speed during overlap. Each matched reading is divided by its own learned solo rate. Check the matched count before drawing conclusions. If no readings match, review solo learning in Automation. View activity shows recent targets and waits alongside rates.

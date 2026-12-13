@@ -11,6 +11,32 @@ struct SessionPoint: Identifiable {
     var soloReference:Double?
 }
 
+/// Normalize each concurrent reading before aggregating. The app can switch
+/// models between samples, so dividing two workload-wide means is misleading.
+struct OverlapSpeed {
+    let total:Int
+    let matched:Int
+    let median:Double?
+
+    init?(_ points:[SessionPoint], app:String) {
+        let readings = points.filter {
+            $0.app == app && $0.competing && $0.metric == "tok/s" && $0.value.isFinite && $0.value > 0
+        }
+        guard !readings.isEmpty else { return nil }
+        let ratios = readings.compactMap { point -> Double? in
+            guard let reference = point.soloReference, reference.isFinite, reference > 0 else { return nil }
+            let ratio = point.value / reference
+            return ratio.isFinite ? ratio : nil
+        }.sorted()
+        total = readings.count
+        matched = ratios.count
+        let middle = ratios.count / 2
+        if ratios.isEmpty { median = nil }
+        else if ratios.count.isMultiple(of:2) { median = ratios[middle-1]/2 + ratios[middle]/2 }
+        else { median = ratios[middle] }
+    }
+}
+
 /// The scheduler can see one report on many ticks, including across a change
 /// in competition. Retain the original observation time and peer state.
 struct SessionSamples {
