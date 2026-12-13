@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-Hot Load 1.2.0 · December 12, 2026
+Hot Load 1.2.1 · December 12, 2026
 
 **No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 

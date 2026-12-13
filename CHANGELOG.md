@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 · development preview
+
+- Adaptive checks GPU limits before transferring shares. A worker at its maximum can no longer inflate a different worker’s boost. Invalid rates clear the affected adjustment.
+- Learning a 65th model, engine and phase combination now evicts only the least recently reported combination. The 15-minute sample expiry still applies.
+
 ## 1.1.1 · development preview
 
 - Fleet checks the model before choosing the least busy compatible host. Only the selected host receives the prompt.

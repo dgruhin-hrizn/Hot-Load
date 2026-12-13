@@ -20,7 +20,7 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
-## Set up sharing · 1.2.0 preview
+## Set up sharing · 1.2.1 preview
 
 In the current source build, open **Dashboard → Overview → Set up sharing**. Choose an app. Active workloads and detected installations appear first. An installed app may still need an adapter. A request relay lets other workers yield while an inference server is busy. It cannot slow the server itself.
 
@@ -28,7 +28,7 @@ Review the proposed CPU and GPU priorities before selecting **Add**. **Undo add*
 
 [Example setup with simulated installations](Docs/setup-sharing.png)
 
-## Compare generation with your own Mac · 1.2.0 preview
+## Compare generation with your own Mac · 1.2.1 preview
 
 In **Automation**, turn on **Learn a relative token goal in Adaptive mode**, choose a percentage and enable **Adaptive**. Leave the worker's manual token goal unset. Run the worker alone without a GPU cap. Watch the sample count in Automation. The adapter must tag comparable rates for the same model, engine and phase. Untagged rates still appear in Performance but cannot train the reference.
 
@@ -36,7 +36,7 @@ After eight stable samples, **Performance** shows current speed as a percentage 
 
 [Example performance comparison with simulated rates](Docs/learning.png)
 
-## Did my worker actually pause? · 1.2.0 preview
+## Did my worker actually pause? · 1.2.1 preview
 
 Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.
 
@@ -51,7 +51,9 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s in development · 1.2.0
+## What’s in development · 1.2.1
+
+Adaptive now checks each worker’s GPU maximum before moving shares. When you switch between more than 64 model, engine and phase combinations, Hot Load drops the oldest comparison first so active workers keep their learned goals.
 
 The public installers and Homebrew cask below remain at 1.0.0. Use the [1.0.0 tag](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.0.0) when comparing those downloads to source. The current checkout adds these opt-in features.
 
