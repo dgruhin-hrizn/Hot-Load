@@ -45,7 +45,7 @@ struct PacingPanel: View {
                 }
             }
             if check.frames.isEmpty && !check.running {
-                Text("Run this while jobs overlap to see which apps actually pause. The check only observes activity and keeps results in memory.").foregroundColor(muted)
+                Text("Start while jobs overlap. Let one finish while the other keeps working to see whether its target returns to 100% or a saved maximum. This check only observes activity and keeps results in memory.").foregroundColor(muted)
             } else {
                 results(check.rows)
             }
@@ -160,7 +160,20 @@ private struct PacingRow: View {
                     }.buttonStyle(.plain).help("Show the start, end and lowest target for each continuous limit. Times are relative to the start of this check.")
                 }
             }
+            if finished, let summary = row.recoverySummary {
+                Label(summary,systemImage:"arrow.right.circle")
+                    .font(.callout.monospacedDigit())
+                    .foregroundColor(row.recoveries.last?.outcome == .limited ? .orange : muted)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .help("Compares the last shared target with the first solo target. Actual throughput can vary. Times are relative to the start of the check.")
+            }
             if finished && controls.expanded {
+                if row.recoveries.count > 1 {
+                    Text("Earlier transitions").font(.caption.bold()).foregroundColor(muted)
+                    ForEach(row.recoveries.dropLast()) { transition in
+                        Text(transition.label).font(.callout.monospacedDigit())
+                    }
+                }
                 ForEach(row.periods) { period in
                     HStack {
                         Text(period.label).monospacedDigit()

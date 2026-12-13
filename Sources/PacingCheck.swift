@@ -11,12 +11,31 @@ struct PacingCheck {
         let cpu: Bool
         var resource: String { cpu ? "CPU" : "GPU" }
     }
+    struct Recovery: Identifiable {
+        enum Outcome: String {
+            case full = "Full target restored"
+            case maximum = "At app maximum"
+            case thermal = "Thermal pacing active"
+            case memory = "Memory pressure active"
+            case both = "Thermal and memory limits active"
+            case limited = "Still limited · review priorities"
+        }
+        let id: Int
+        let shared: Int
+        let solo: Int
+        let outcome: Outcome
+        var label: String {
+            String(format:"%.2f s",Double(id)/4) + " · \(shared)% shared → \(solo)% solo · " + outcome.rawValue
+        }
+    }
     struct Sample {
         let evidence: Evidence
         var target: Int?
         var reason = ""
         var pause: Double?
         var startsPeriod = false
+        var sharedLimit = false
+        var recovery: Recovery?
         var detail: String {
             var parts = [evidence.rawValue]
             if let target { parts.append("\(target)% " + (evidence == .observed ? "reservation" : "target")) }
@@ -40,6 +59,17 @@ struct PacingCheck {
         let name: String
         let samples: [Sample]
         var last: Sample { samples.last ?? Sample(evidence:.idle) }
+        var recoveries: [Recovery] { samples.compactMap(\.recovery) }
+        var recoverySummary: String? {
+            guard let latest = recoveries.last else {
+                return samples.contains(where: \.sharedLimit) ?
+                    "No continuous transition to solo work captured. Keep this worker busy after the other job ends." : nil
+            }
+            if samples.suffix(from:latest.id+1).contains(where: \.sharedLimit) {
+                return "Earlier transition · " + latest.label + ". No solo sample confirmed after the latest overlap."
+            }
+            return "Latest transition · " + latest.label
+        }
         var limited: [Sample] { samples.filter { $0.evidence == .paused || $0.evidence == .pending } }
         var periods: [Period] {
             var result = [Period]()
@@ -74,6 +104,7 @@ struct PacingCheck {
     private var order = [Key]()
     private var start = Date.distantPast
     private var continuous = Set<Key>()
+    private var sharedTargets = [Key:Int]()
     var progress: Double { Double(frames.count) / Double(max(1,slots)) }
     var gaps: Int { frames.filter { $0 == nil }.count }
     var rows: [Row] {
@@ -98,6 +129,13 @@ struct PacingCheck {
         let elapsed = now.timeIntervalSince(start)
         guard elapsed >= 0 else { stop(); return }
         let index = Int(min(Double(slots),elapsed*4))
+        // Only compare adjacent samples from the same uninterrupted worker.
+        // A brief disconnect between display samples also breaks continuity.
+        sharedTargets = sharedTargets.filter { key,_ in
+            guard let snap, snap.mode != .off, index <= frames.count else { return false }
+            return key.cpu ? snap.cpuTargets[key.id] != nil :
+                snap.clients.contains(key.id) && snap.targets[key.id] != nil
+        }
         // Ticks arrive twice as often as displayed samples. Notice a brief
         // release between samples so two independent limits never merge.
         continuous = continuous.filter { key in
@@ -120,7 +158,7 @@ struct PacingCheck {
                     order.append(key)
                     names[app.id] = app.name
                 }
-                let sample: Sample
+                var sample: Sample
                 if !cpu && !snap.clients.contains(app.id) {
                     sample = Sample(evidence:.observed,target:snap.allocations[app.id] ?? target)
                 } else if snap.mode == .off || target == 100 {
@@ -138,6 +176,22 @@ struct PacingCheck {
                                     reason:reasons.joined(separator:" · "),pause:pause,
                                     startsPeriod:continuous.insert(key).inserted)
                 }
+                let prior = sharedTargets.removeValue(forKey:key)
+                if targets.count > 1 && (sample.evidence == .paused || sample.evidence == .pending) {
+                    sample.sharedLimit = true
+                    sharedTargets[key] = target
+                } else if targets.count == 1, let prior {
+                    let heat = !cpu && snap.cooling?.reduced.contains(app.id) == true
+                    let memory = !cpu && snap.memoryLimited?.contains(app.id) == true
+                    let outcome: Recovery.Outcome
+                    if target == 100 { outcome = .full }
+                    else if heat && memory { outcome = .both }
+                    else if heat { outcome = .thermal }
+                    else if memory { outcome = .memory }
+                    else if target == app.ceiling(cpu) { outcome = .maximum }
+                    else { outcome = .limited }
+                    sample.recovery = Recovery(id:index,shared:prior,solo:target,outcome:outcome)
+                }
                 frame[key] = sample
             }
         }
@@ -152,6 +206,7 @@ struct PacingCheck {
         for row in rows {
             if numbers[row.id.id] == nil { numbers[row.id.id] = numbers.count+1 }
             lines.append("\nWorker \(numbers[row.id.id]!) · \(row.id.resource) · \(row.summary)")
+            for transition in row.recoveries { lines.append(transition.label) }
             for period in row.periods {
                 lines.append(period.label + (period.confirmed ? " · Pause reported" : " · Unconfirmed"))
             }

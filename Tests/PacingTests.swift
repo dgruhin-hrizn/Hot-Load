@@ -117,6 +117,52 @@ func testPacingCheck() throws {
     check.begin(seconds:15,now:start)
     tick(0,active)
     precondition(check.rows[0].periods.map(\.confirmed) == [false])
+    // A real demand lease leaves while the worker stays connected.
+    policy.apps[0].gpuMax = nil
+    check.begin(seconds:15,now:start)
+    let request = lock("request-omlx")
+    tick(0,try engine.tick(policy))
+    close(request)
+    tick(0.25,try engine.tick(policy))
+    let release = check.rows[0].recoveries
+    precondition(release.count == 1 && release[0].shared == 50 && release[0].solo == 100)
+    precondition(release[0].outcome == .full && check.rows[1].recoveries.isEmpty)
+
+    check.begin(seconds:15,now:start)
+    let shared = Snapshot(targets:["comfyui":40,"omlx":60],cpuTargets:["comfyui":25,"omlx":75],clients:["comfyui"])
+    var solo = Snapshot(targets:["comfyui":100],cpuTargets:["comfyui":30],clients:["comfyui"])
+    tick(0,shared)
+    tick(0.25,solo)
+    tick(0.5,solo)
+    precondition(check.rows[0].recoveries.map(\.outcome) == [.full])
+    precondition(check.rows[1].recoveries.map(\.outcome) == [.maximum])
+    precondition(check.rows[1].recoverySummary!.contains("25% shared → 30% solo"))
+    for i in 1...4 {
+        tick(Double(i),shared)
+        solo.targets["comfyui"] = 35
+        solo.cooling = CoolingStatus(reduced:i == 1 || i == 3 ? ["comfyui"] : [])
+        solo.memoryLimited = i == 2 || i == 3 ? ["comfyui"] : nil
+        solo.pilotGPU = ["comfyui":"Private reason"]
+        tick(Double(i)+0.25,solo)
+    }
+    precondition(check.rows[0].recoveries.map(\.outcome) == [.full,.thermal,.memory,.both,.limited])
+    precondition(check.rows[1].recoveries.allSatisfy { $0.outcome == .maximum })
+    precondition(check.anonymousText.contains("Full target restored"))
+    precondition(!check.anonymousText.contains("Private") && !check.anonymousText.contains("comfyui"))
+    tick(5,shared)
+    tick(5.125,nil)
+    tick(5.25,solo)
+    precondition(check.rows[0].recoverySummary!.contains("No solo sample"))
+    for interrupted in [Snapshot(),Snapshot(mode:.off,targets:["comfyui":100],clients:["comfyui"]),Snapshot(targets:["comfyui":100])] {
+        check.begin(seconds:15,now:start)
+        tick(0,shared)
+        tick(0.125,interrupted)
+        tick(0.25,solo)
+        tick(0.5,shared)
+        tick(1,solo)
+        precondition(check.rows.allSatisfy { $0.recoveries.isEmpty })
+    }
+    print("PASS CPU and GPU target recovery, caps, pressure, gaps, disconnects and private exports")
     print("PASS separate limits, short releases, adaptive changes, gaps and independent CPU/GPU evidence")
     print("PASS native diagnostics, isolated live waits, CPU/GPU separation, redaction, gaps, stop and reset")
 }

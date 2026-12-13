@@ -68,6 +68,12 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
+### Did the target recover? · Development preview
+
+Start a pacing check while two jobs share the same resource. Keep one worker busy after the other job finishes. The finished report compares the last shared target with the first solo target, separately for CPU and GPU. For example, **40% shared → 100% solo** means Hot Load lifted the limit. It does not guarantee a change in throughput.
+
+A saved maximum, thermal pacing or memory pressure can keep the solo target below 100%. Expand the period details for earlier transitions. Gaps, disconnected workers and switching scheduling off interrupt the comparison. The export includes relative times and target percentages without app names.
+
 ## What’s new in 1.3.2
 
 - **Worker recovery.** Python and Swift adapters release limits if the coordinator snapshot is unreadable, invalid or stale. Swift app integrations also clear old workload mappings on idle.
