@@ -147,6 +147,74 @@ class Integration(unittest.TestCase):
             self.assertEqual(s["allocations"],{"client":50,"ollama":50})
         self.wait(lambda s:s["targets"]=={})
 
+    def test_server_change_drops_old_detection_and_rechecks(self):
+        self.start()
+        path = self.root/"policy.json"
+        policy = json.loads(path.read_text())
+        app = next(a for a in policy["apps"] if a["id"] == "ollama")
+        def save():
+            temp = self.root/"edited"
+            temp.write_text(json.dumps(policy))
+            temp.replace(path)
+
+        other = ThreadingHTTPServer(("127.0.0.1",0),Fixture)
+        other.paths, other.redirect = [], False
+        self.serve(other)
+        app["port"] = other.server_port
+        save()
+        self.wait(lambda s:"ollama" not in s["detected"])
+        self.wait(lambda s:"ollama" in s["detected"])
+        self.assertEqual(other.paths, ["/api/version"])
+        app["adapter"] = "client"
+        save()
+        self.wait(lambda s:"ollama" not in s["detected"])
+        other.redirect = True
+        app["adapter"] = "ollama"
+        save()
+        # Re-enabling the same endpoint must wait for a fresh successful probe.
+        observed = self.wait(lambda s:len(other.paths) >= 2 or "ollama" in s["detected"])
+        self.assertNotIn("ollama",observed["detected"])
+        self.assertEqual(other.paths, ["/api/version"] * 2)
+
+    def test_retired_meter_cannot_reclaim_gpu_share(self):
+        pending = threading.Event()
+        release = threading.Event()
+        class SlowMeter(Fixture):
+            def do_GET(self):
+                pending.set()
+                release.wait(2)
+                try:
+                    super().do_GET()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # The coordinator cancelled this obsolete request.
+
+        meter = ThreadingHTTPServer(("127.0.0.1",0),SlowMeter)
+        meter.paths, meter.redirect, meter.active = [], False, True
+        self.serve(meter)
+        self.stack.callback(release.set)
+        self.start()
+        path = self.root/"policy.json"
+        policy = json.loads(path.read_text())
+        def switch(port):
+            policy["apps"][0]["port"] = port
+            temp = self.root/"edited"
+            temp.write_text(json.dumps(policy))
+            temp.replace(path)
+
+        with Client("client",self.root):
+            self.fixture.active = True
+            self.wait(lambda s:s["targets"] == {"client":50,"vllm":50})
+            switch(meter.server_port)
+            self.assertTrue(pending.wait(2))
+            self.wait(lambda s:s["targets"] == {"client":100})
+            self.fixture.active = False
+            switch(self.port)
+            fresh = self.wait(lambda s:"vllm" in s["detected"] and s["targets"] == {"client":100})
+            release.set()
+            later = self.wait(lambda s:s["timestamp"] > fresh["timestamp"])
+            self.assertIn("vllm",later["detected"])
+            self.assertEqual(later["targets"],{"client":100})
+
     def test_metrics(self):
         self.start()
         self.wait(lambda s:not s["targets"])

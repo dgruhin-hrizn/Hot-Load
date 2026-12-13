@@ -82,7 +82,13 @@ extension LocalProbe {
 final class Discovery {
     let entries: [Entry]
     private let probe = LocalProbe()
-    private var tasks = Set<String>()
+    private struct Endpoint: Equatable {
+        let port: Int
+        let kind: EngineKind
+        let configured: Bool
+    }
+    private var endpoints = [String:Endpoint]()
+    private var tasks = [String:Task<Void,Never>]()
     private var next = [String:Date]()
     private var samples = [String:(Date,Int,EngineKind,Signal)]()
     private var counters = [String:(Date,Double)]()
@@ -94,18 +100,33 @@ final class Discovery {
         if scanning {
             work += entries.filter { e in !policy.apps.contains(where: { $0.id == e.id }) }.map(\.workload)
         }
+        var current = [String:Endpoint]()
         for app in work {
-            let id = app.id
             guard let port = app.port, let key = app.adapter, let kind = EngineKind(rawValue:key),
-                kind != .client, !tasks.contains(id),
-                now >= (next[id] ?? .distantPast) else { continue }
-            let configured = policy.apps.contains { $0.id == id }
+                kind != .client else { continue }
+            current[app.id] = Endpoint(port:port,kind:kind,configured:policy.apps.contains { $0.id == app.id })
+        }
+        // A workload ID can be reused after removal, a port edit or a library
+        // scan. Neither the old server's demand nor its cooldown carries over.
+        for (id,old) in endpoints where current[id] != old {
+            tasks.removeValue(forKey:id)?.cancel()
+            next[id] = nil
+            samples[id] = nil
+            counters[id] = nil
+        }
+        endpoints = current
+        for (id,endpoint) in current {
+            guard tasks[id] == nil, now >= (next[id] ?? .distantPast) else { continue }
+            let port = endpoint.port, kind = endpoint.kind
             let meter = [.llama,.strata,.vllm].contains(kind)
-            next[id] = now.addingTimeInterval(configured && meter ? 0.36 : 5)
-            tasks.insert(id)
-            Task { @MainActor in
-                defer { self.tasks.remove(id) }
-                guard var sample = await self.probe.sample(kind,port:port) else {
+            next[id] = now.addingTimeInterval(endpoint.configured && meter ? 0.36 : 5)
+            tasks[id] = Task { @MainActor in
+                guard !Task.isCancelled else { return }
+                let result = await self.probe.sample(kind,port:port)
+                // A cancelled request must never clear its replacement's task.
+                guard !Task.isCancelled else { return }
+                self.tasks[id] = nil
+                guard var sample = result else {
                     self.samples[id] = nil
                     self.counters[id] = nil
                     return
