@@ -247,7 +247,7 @@ Our first prototype let the renderer pause between batches of GPU work while the
 ## How it works
 
 1. **Detect demand.** A worker can announce when it starts and stops. The coordinator can also observe a local server's active requests. An idle model can stay in memory without reserving a share.
-2. **Divide the available time.** Your configured priorities always total 100%. In Automatic, the coordinator divides those shares among active workloads and publishes a target for each. Adaptive adjusts the split using fresh token rates. When a GPU job joins or leaves, Hot Load returns to the configured split until a new rate arrives. A recent rate can remain visible for two seconds without affecting the new split.
+2. **Divide the available time.** Your configured priorities always total 100%. In Automatic, the coordinator divides those shares among active workloads and publishes a target for each. Adaptive adjusts the split using fresh token rates. When a GPU job joins or leaves, Hot Load returns to the configured split until a new rate arrives. A recent rate can remain visible for two seconds without affecting the new split. When thermal pacing reduces work or the optional memory guard detects elevated or critical pressure, Adaptive clears boosts for both manual and learned goals. It waits for a fresh rate after pressure clears. The five-second delay for memory caps still applies.
 3. **Yield between batches.** A cooperating worker finishes a short batch, checks its target and waits before submitting more. At 50%, a batch that took 8 ms would normally be followed by about 8 ms of rest. The worker checks again as demand changes.
 
 ### What 50/50 means during a render

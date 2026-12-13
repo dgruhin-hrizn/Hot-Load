@@ -5,21 +5,27 @@ struct Feedback {
     private var previous: Policy?
     private var participants = Set<String>()
     private var lastWall:Double?
-    private var previousGroupThrough:Double?
+    private var ignoreThrough:Double?
+    private var recovering = false
     private var extras: [String:Int] = [:]
     private var last = [String:(stamp:Double, tick:Double, context:String?, goal:Int)]()
 
     mutating func allocate(_ p: Policy, _ active: Set<String>, rates: [String:Double],
                            stamps: [String:Double] = [:], contexts:[String:String] = [:],
-                           now: Double, wall:Double? = nil) -> [String:Int] {
+                           now: Double, wall:Double? = nil, pressure:Bool = false) -> [String:Int] {
         let base = p.targets(active)
         // Producer timestamps use wall time. Keep the cooldown on uptime.
         // A cached solo reading or one from different peers must not move
         // the new split. Accept new reports arriving between scheduler ticks.
         let timestamp = wall ?? now
         let clockReset = lastWall.map { timestamp < $0 } ?? false
-        if clockReset { previousGroupThrough = nil }
-        else if active != participants { previousGroupThrough = lastWall }
+        if clockReset { ignoreThrough = nil }
+        else if active != participants { ignoreThrough = lastWall }
+        // Pressure can distort rates for manual and learned goals alike.
+        // The first normal tick may still carry a measurement taken under
+        // pressure, even if it arrived after the last constrained tick.
+        if recovering { ignoreThrough = timestamp }
+        recovering = pressure
         lastWall = timestamp
         // Learned goals can appear or disappear for one model while other
         // workers continue. Reset their feedback only for shared policy changes.
@@ -33,10 +39,15 @@ struct Feedback {
             participants = active
             last.removeAll()
         }
+        if pressure {
+            extras.removeAll()
+            last.removeAll()
+            return base
+        }
         guard p.mode == .adaptive, base.count > 1 else { return base }
         let eligible = p.apps.filter { app in
             guard let rate = rates[app.id] else { return false }
-            if let stamp = stamps[app.id], let boundary = previousGroupThrough, stamp <= boundary { return false }
+            if let boundary = ignoreThrough, (stamps[app.id] ?? timestamp) <= boundary { return false }
             return app.goal != nil && base[app.id] != nil && rate.isFinite && rate > 0
         }
         let valid = Set(eligible.map(\.id))

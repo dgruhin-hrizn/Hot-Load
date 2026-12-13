@@ -354,15 +354,15 @@ final class Engine {
         var cooling = thermalController.update(thermal,mode:policy.mode,
             pressure:isolated ? .nominal : .system,
             hardware:isolated ? HardwareSample() : sensors.read(now:uptime),now:uptime)
-        // Keep the throughput controller from compensating for a thermal reduction.
+        // Use the same pressure signal for manual goals and relative learning.
         var scheduling = policy
         let memory: MemoryLevel = isolated || policy.memoryGuard != true ? .unknown : .read()
         let pressure = cooling.scale < 100 || memory == .warning || memory == .critical
         learning.apply(&scheduling,snapshot:&snap,active:active,tagged:tagged,
                        now:uptime,wall:now.timeIntervalSince1970,pressure:pressure)
-        snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,
+        snap.allocations = feedback.allocate(scheduling,active,rates:snap.rates,
                                              stamps:rateStamps,contexts:tagged.mapValues { $0.0 },
-                                             now:uptime,wall:now.timeIntervalSince1970)
+                                             now:uptime,wall:now.timeIntervalSince1970,pressure:pressure)
         let gpuPlan = pilotGPU.plan(policy,active:active,cpu:false,requests:requests,front:lastFront,now:uptime)
         snap.pilotGPU = gpuPlan.reasons
         if !gpuPlan.favored.isEmpty { snap.allocations = gpuPlan.shares }

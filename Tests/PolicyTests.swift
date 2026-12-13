@@ -243,6 +243,24 @@ import Foundation
         p.apps[1].goal = 100
         let both: Set<String> = ["comfyui","omlx"]
         do {
+            var guarded = Feedback()
+            func share(_ tick:Double, _ stamp:Double, pressure:Bool = false) -> Int {
+                guarded.allocate(p,both,rates:["omlx":10],stamps:["omlx":1000+stamp],
+                                 now:tick,wall:1000+tick,pressure:pressure)["omlx"]!
+            }
+            precondition(share(0,0) == 55)
+            precondition(share(1,1) == 60)
+            precondition(share(2,2,pressure:true) == 50)
+            precondition(share(3,3,pressure:true) == 50)
+            precondition(share(3.2,3.1) == 50)
+            precondition(share(3.4,3.1) == 50)
+            precondition(share(3.5,3.45) == 55)
+            precondition(share(3.6,3.45,pressure:true) == 50)
+            precondition(share(3.7,3.7) == 50)
+            precondition(share(3.8,3.8) == 55)
+            print("PASS Adaptive clears boosts under pressure and waits for a fresh recovery rate")
+        }
+        do {
             var window = Feedback()
             var group = p
             group.add(Workload(id:"third",name:"Third",weight:20,source:.client))
