@@ -359,7 +359,7 @@ final class Engine {
         learning.apply(&scheduling,snapshot:&snap,active:active,tagged:tagged,
                        now:uptime,wall:now.timeIntervalSince1970,pressure:pressure)
         snap.allocations = feedback.allocate(scheduling,active,rates:cooling.scale < 100 ? [:] : snap.rates,
-                                             stamps:rateStamps,now:uptime)
+                                             stamps:rateStamps,now:uptime,wall:now.timeIntervalSince1970)
         let gpuPlan = pilotGPU.plan(policy,active:active,cpu:false,requests:requests,front:lastFront,now:uptime)
         snap.pilotGPU = gpuPlan.reasons
         if !gpuPlan.favored.isEmpty { snap.allocations = gpuPlan.shares }

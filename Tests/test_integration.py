@@ -257,6 +257,23 @@ class Integration(unittest.TestCase):
             self.assertEqual(sum(first["targets"].values()),100)
             self.wait(lambda s:not s["rates"] and set(s["targets"].values()) == {25})
 
+    def test_adaptive_requires_new_feedback_after_peer_changes(self):
+        self.start("Adaptive")
+        with Client("client",self.root) as worker:
+            worker.report(40)
+            solo = self.wait(lambda s:s["rates"].get("client") == 40)
+            self.assertEqual(solo["targets"], {"client":100})
+            with Client("ollama",self.root,"request"):
+                shared = self.wait(lambda s:"ollama" in s["targets"])
+                self.assertEqual(shared["targets"], {"client":50,"ollama":50})
+                worker.report(45)
+                raised = self.wait(lambda s:s["rates"].get("client") == 45)
+                self.assertEqual(raised["targets"], {"client":55,"ollama":45})
+            self.wait(lambda s:s["targets"] == {"client":100})
+            with Client("studio",self.root,"request"):
+                replaced = self.wait(lambda s:"studio" in s["targets"])
+                self.assertEqual(replaced["targets"], {"client":50,"studio":50})
+
     def test_expiring_feedback_and_pulse(self):
         self.start("Adaptive")
         with Client("client",self.root) as worker, Client("ollama",self.root,"request"):

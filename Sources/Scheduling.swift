@@ -4,13 +4,23 @@ import Foundation
 struct Feedback {
     private var previous: Policy?
     private var participants = Set<String>()
+    private var lastWall:Double?
+    private var previousGroupThrough:Double?
     private var extras: [String:Int] = [:]
     private var last = [String:(stamp:Double, tick:Double)]()
 
     mutating func allocate(_ p: Policy, _ active: Set<String>, rates: [String:Double],
-                           stamps: [String:Double] = [:], now: Double) -> [String:Int] {
+                           stamps: [String:Double] = [:], now: Double, wall:Double? = nil) -> [String:Int] {
         let base = p.targets(active)
-        if p != previous || active != participants {
+        // Producer timestamps use wall time. Keep the cooldown on uptime.
+        // A cached solo reading or one from different peers must not move
+        // the new split. Accept new reports arriving between scheduler ticks.
+        let timestamp = wall ?? now
+        let clockReset = lastWall.map { timestamp < $0 } ?? false
+        if clockReset { previousGroupThrough = nil }
+        else if active != participants { previousGroupThrough = lastWall }
+        lastWall = timestamp
+        if clockReset || p != previous || active != participants {
             extras.removeAll()
             previous = p
             participants = active
@@ -19,6 +29,7 @@ struct Feedback {
         guard p.mode == .adaptive, base.count > 1 else { return base }
         let eligible = p.apps.filter { app in
             guard let rate = rates[app.id] else { return false }
+            if let stamp = stamps[app.id], let boundary = previousGroupThrough, stamp <= boundary { return false }
             return app.goal != nil && base[app.id] != nil && rate.isFinite && rate > 0
         }
         let valid = Set(eligible.map(\.id))

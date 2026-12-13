@@ -243,6 +243,24 @@ import Foundation
         p.apps[1].goal = 100
         let both: Set<String> = ["comfyui","omlx"]
         do {
+            var window = Feedback()
+            var group = p
+            group.add(Workload(id:"third",name:"Third",weight:20,source:.client))
+            let trio = both.union(["third"])
+            func split(_ active:Set<String>,_ stamp:Double,_ tick:Double) -> [String:Int] {
+                window.allocate(group,active,rates:["omlx":20],stamps:["omlx":stamp],now:tick,wall:1000+tick)
+            }
+            precondition(split(["omlx"],1000,0) == ["omlx":100])
+            precondition(split(both,1000,0.1) == group.targets(both))
+            precondition(split(both,1000,1.2) == group.targets(both))
+            precondition(split(both,1001.25,1.3)["omlx"]! == group.targets(both)["omlx"]! + 5)
+            precondition(split(trio,1001.25,1.4) == group.targets(trio))
+            precondition(split(both,1001.25,1.5) == group.targets(both))
+            precondition(split(trio,1001.55,1.6)["omlx"]! == group.targets(trio)["omlx"]! + 5)
+            precondition(split(trio,990, -10)["omlx"]! == group.targets(trio)["omlx"]! + 5)
+            print("PASS Adaptive discards cached solo and prior-group rates across peer changes")
+        }
+        do {
             var independent = Feedback()
             var group = p
             group.add(Workload(id:"other",name:"Other",weight:20,source:.client,goal:100))
