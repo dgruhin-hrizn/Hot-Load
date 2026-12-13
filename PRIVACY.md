@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-Hot Load 1.3.3 · December 13, 2026
+Hot Load 1.4.0 · December 13, 2026
 
 **No account, analytics, ads, crash uploader, cloud backend or mandatory update check.** The coordinator has no service that receives your data. A fresh installation uses local files and hardware readings. It makes no HTTP probes until you choose an integration, check the engine library or request release checks. An upgrade keeps previously configured observers. The app runs as a normal, unsandboxed macOS process.
 
@@ -49,6 +49,8 @@ Hot Load 0.6 can read a selected local ComfyUI server log for progress and pacin
 Memory history and the resident sizes of watched app processes stay in memory. The engine library checks common application and CLI paths locally. Automation saves rules in rules.json beside the policy. Tagged Python rates include a truncated hash of the supplied context. Avoid secrets in that context. A hash can be matched to known inputs.
 
 Daily update checks are off by default. Checking now or opting in sends an HTTPS request to api.github.com for the latest release tag. GitHub sees your IP address and normal HTTP metadata. No workload data is attached. Direct installations can also opt in to verified updates on idle quit.
+
+Activity keeps up to 15 minutes of local system readings, targets, scheduling changes, pause evidence and performance metrics in memory. It uses existing telemetry and starts no extra probes. Clear erases this timeline. The separate Performance history setting is unchanged. Export saves relative times and numbered workers without app labels, identifiers or model names. Timing patterns can identify a workload. Review the file before sharing it.
 
 Save system counts exports counts and mode. The optional pacing check keeps a single timeline in memory until you clear it, run a new check or quit. Its text export replaces workload names and IDs with worker numbers. It includes relative timing, CPU and GPU targets, reported waits, target recovery and guidance when no limit was seen. Activity patterns may be recognizable. Priority exports also include workload IDs and scheduling preferences. Inspect files before sharing. The optional stdio agent exposes IDs, budgets and measurements to its host, which may forward them to a model provider. Only enable requests with a trusted host. Requests can change other jobs’ budgets for up to a minute per call and can be renewed.
 

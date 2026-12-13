@@ -33,6 +33,7 @@ final class Controller: ObservableObject {
     @Published var reports = [String:ConnectionReport]()
     @Published var testing = [String:Task<Void,Never>]()
     @Published var snap = Snapshot()
+    var timeline = ActivityTimeline()
     @Published var pacingCheck = PacingCheck()
     @Published var checkSeconds = 15
     private var usage = CPUUsage()
@@ -170,25 +171,33 @@ final class Controller: ObservableObject {
             for (id,session) in relays where !policy.apps.contains(where:{ $0.id == id && $0.port == session.port }) { disconnect(id) }
             let effective = automation.resolve(policy,snapshot:snap,now:Date())
             let now = try engine.tick(effective)
+            let sampledAt = Date()
+            timeline.observe(now,policy:effective,at:sampledAt)
             if pacingCheck.running { pacingCheck.record(now,policy:effective) }
             boost.tick(now,policy:thermal,settings:fanSettings)
             let snapshotChanged = now != snap
             if snapshotChanged { snap = now }
             let previousCPU = cpuLoad
-            if Date().timeIntervalSince(lastPoint) >= 1 {
+            if sampledAt < lastPoint || sampledAt.timeIntervalSince(lastPoint) >= 1 {
                 cpuLoad = usage.sample()
                 if let load = cpuLoad { cpuHistory = Array((cpuHistory + [load]).suffix(60)) }
                 if let load = now.load {
                     history = Array((history + [load]).suffix(60))
                 }
-                lastPoint = Date()
+                lastPoint = sampledAt
                 recordSession(now,at:lastPoint)
+                var steps = [String:ActivityTimeline.Step]()
+                for point in measurements.reversed().prefix(while: { $0.time == sampledAt }) where point.metric != "tok/s" {
+                    steps[point.app] = .init(seconds:point.value,estimated:point.metric == "s/it")
+                }
+                timeline.sample(now,cpu:cpuLoad,steps:steps,at:sampledAt)
                 sampleMemory()
                 logActivity(at:lastPoint)
                 objectWillChange.send()
             }
             if snapshotChanged || cpuLoad != previousCPU { onTick?(snap) }
         } catch {
+            timeline.interrupt()
             if pacingCheck.running { pacingCheck.record(nil,policy:policy) }
             message = error.localizedDescription
         }

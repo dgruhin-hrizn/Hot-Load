@@ -159,6 +159,29 @@ final class AppDelegate:NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func capture() {
         let page = DashboardPage.allCases.first { args.contains("--dashboard-" + $0.rawValue.lowercased()) }
         controller.dashboardPage = page ?? .overview
+        if page == .activity {
+            let end = Date()
+            for i in 0...300 {
+                let time = end.addingTimeInterval(Double(i-300))
+                let shared = (55...140).contains(i) || i >= 204
+                let wave = sin(Double(i)*0.14)
+                let pulse = sin(Double(i)*0.51)
+                var snap = Snapshot(mode:.adaptive,targets:["comfyui":100],clients:["comfyui"])
+                snap.load = Int((shared ? 92 : 78) + 5*wave + 3*pulse)
+                var heat = CoolingStatus()
+                heat.hardware = HardwareSample(temperatures:[68 + 6*wave + Double(i)/40],fans:[1450 + Int(180*wave)+i],fanCount:1)
+                snap.cooling = heat
+                if shared {
+                    snap.targets = ["comfyui":40,"omlx":60]
+                    snap.rates = ["omlx":115 + 9*wave + 4*pulse]
+                    snap.references = ["omlx":156]
+                    if i % 4 != 1 { snap.gpuPauseMS = ["comfyui":12.5] }
+                }
+                controller.timeline.observe(snap,policy:controller.policy,at:time)
+                let step = ActivityTimeline.Step(seconds:(shared ? 11 : 6)+wave,estimated:false)
+                controller.timeline.sample(snap,cpu:Int(36 + 9*wave + 7*pulse),steps:i%10 == 0 ? ["comfyui":step] : [:],at:time)
+            }
+        }
         if page == .performance {
             controller.memorySamples = [MemoryReading()]
             if args.contains("--learning") {

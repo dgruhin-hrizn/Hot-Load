@@ -1,0 +1,73 @@
+import Foundation
+
+func testActivityTimeline() throws {
+    var trace = ActivityTimeline()
+    var policy = Policy()
+    policy.apps[0].name = "Secret name"
+    let epoch = Date(timeIntervalSince1970:1850000000)
+    let gpu = ActivityTimeline.Lane(id:"comfyui",cpu:false)
+    let cpu = ActivityTimeline.Lane(id:"comfyui",cpu:true)
+    let observer = ActivityTimeline.Lane(id:"omlx",cpu:false)
+    var state = Snapshot(targets:["comfyui":100],clients:["comfyui"])
+    func tick(_ t:Double, sample:Bool = true) {
+        let date = epoch.addingTimeInterval(t)
+        trace.observe(state,policy:policy,at:date)
+        if sample { trace.sample(state,cpu:31,steps:[:],at:date) }
+    }
+    tick(0)
+    precondition(trace.frames[0].temperature == nil && trace.frames[0].fans.isEmpty)
+    state.targets = ["comfyui":50,"omlx":100]
+    state.allocations = ["comfyui":50,"omlx":50]
+    tick(0.125,sample:false)
+    state.targets = ["comfyui":100]
+    tick(0.25,sample:false)
+    tick(1)
+    precondition(trace.frames.count == 2 && trace.events.count == 5)
+    precondition(trace.events.filter { $0.lane == observer }.last?.label == "Activity ended")
+    state.targets = ["comfyui":35,"omlx":100]
+    state.cpuTargets = ["comfyui":70]
+    state.cpuPauseMS = ["comfyui":7]
+    state.gpuPauseMS = ["comfyui":11,"omlx":33]
+    state.pilotGPU = ["comfyui":"Secret reason"]
+    state.memoryLimited = ["comfyui"]
+    state.cooling = CoolingStatus(hardware:HardwareSample(temperatures:[65,75],fans:[1200,1400],fanCount:2),reduced:["comfyui"])
+    state.rates = ["omlx":85,"comfyui":.nan]
+    state.references = ["omlx":100]
+    policy.apps[0].cpuMax = 70
+    let time = epoch.addingTimeInterval(2)
+    trace.observe(state,policy:policy,at:time)
+    trace.sample(state,cpu:40,steps:["comfyui":.init(seconds:0.78,estimated:true)],at:time)
+    let frame = trace.frames.last!
+    precondition(frame.temperature == 70 && frame.fans == [1200,1400])
+    precondition(frame.waits == [cpu:7,gpu:11])
+    precondition(frame.decisions[observer]?.observing == true && frame.decisions[observer]?.percent == 50)
+    precondition(frame.decisions[cpu]?.reason == "App maximum")
+    precondition(frame.decisions[gpu]!.reason.contains("Thermal pacing · Memory pressure"))
+    let report = trace.export
+    for secret in ["Secret","comfyui","omlx","1850000000","nan tok/s"] { precondition(!report.contains(secret)) }
+    for expected in ["+0.125 s","0.78 s/it estimate","85.0 tok/s","100.0 solo tok/s","11.0 ms recent pause"] {
+        precondition(report.contains(expected))
+    }
+    trace.interrupt()
+    tick(2.25,sample:false)
+    tick(3)
+    precondition(trace.frames.last!.gap)
+    tick(33)
+    precondition(trace.frames.last!.gap)
+    tick(0)
+    precondition(trace.frames.count == 1 && !trace.frames[0].gap)
+    for i in 1...910 {
+        state.targets["comfyui"] = 35+i%2
+        tick(Double(i))
+    }
+    precondition(trace.frames.count == 901 && trace.frames.first?.time == epoch.addingTimeInterval(10))
+    precondition(trace.events.allSatisfy { $0.time >= epoch.addingTimeInterval(10) })
+    for i in 1...4200 {
+        state.targets["comfyui"] = 35+i%2
+        tick(910+Double(i)/8,sample:false)
+    }
+    precondition(trace.truncated != nil && trace.events.count <= 4096)
+    trace.clear()
+    precondition(trace.names.isEmpty && trace.frames.isEmpty && trace.events.isEmpty && trace.export.isEmpty)
+    print("PASS Activity sub-second scheduling, retention, recovery, sensors, waits, reservations and export privacy")
+}

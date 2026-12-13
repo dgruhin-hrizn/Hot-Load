@@ -3,12 +3,13 @@ import AppKit
 import Charts
 
 enum DashboardPage:String,CaseIterable {
-    case overview = "Overview", applications = "Applications", performance = "Performance"
+    case overview = "Overview", activity = "Activity", applications = "Applications", performance = "Performance"
     case automation = "Automation", cooling = "Cooling", fleet = "Fleet", diagnostics = "Diagnostics"
     var icon:String {
         switch self {
         case .overview: return "square.grid.2x2"
         case .applications: return "app.connected.to.app.below.fill"
+        case .activity: return "waveform.path.ecg"
         case .performance: return "chart.xyaxis.line"
         case .automation: return "bolt.circle"
         case .cooling: return "fanblades"
@@ -72,6 +73,7 @@ struct Dashboard:View {
                         }
                         Button("Include installed apps…") { model.chooseIncludedApp() }
                         Connections(model:model)
+                    case .activity: ActivityPanel(model:model)
                     case .performance:
                         MemoryPanel(model:model)
                         SessionPanel(model:model,desktop:true)

@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
 ./build.sh
 python3 Tools/check_bundle.py
-swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,ConnectionReport,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Sources/PacingCheck.swift Sources/SetupPlan.swift Tests/SetupTests.swift Tests/PacingTests.swift Tests/LearningTests.swift Tests/PolicyTests.swift -o build/test-policy
+swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,ConnectionReport,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Sources/ActivityTimeline.swift Tests/ActivityTests.swift Sources/PacingCheck.swift Sources/SetupPlan.swift Tests/SetupTests.swift Tests/PacingTests.swift Tests/LearningTests.swift Tests/PolicyTests.swift -o build/test-policy
 build/test-policy
 swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,ConnectionReport,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Tests/ConnectionTests.swift -o build/test-connections
 swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,ConnectionReport,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl,BoostSession,MenuBarLayout}.swift Helper/Session.swift Tests/ThermalTests.swift -o build/test-thermals

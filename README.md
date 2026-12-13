@@ -53,6 +53,19 @@ After eight stable samples, **Performance** shows current speed as a percentage 
 
 [Example performance comparison with simulated rates](Docs/learning.png)
 
+## Activity timeline · 1.4.0 preview
+
+Open **Dashboard → Activity**. Start a render, send an inference request, then keep the render running after the reply ends. Choose **1, 5 or 15 minutes**. Hover across the graphs to inspect the same moment in every row. Click to pin a moment, then choose **Go live** to follow new readings.
+
+![Activity timeline with simulated sharing, pause evidence and performance](Docs/activity.png)
+
+- **System** rows show machine-wide CPU and GPU load, GPU average temperature and each available fan speed. Dashes mean no reading was available.
+- **Worker** rows show CPU or GPU targets. A reservation means the app can ask participating workers to yield. These percentages do not measure physical core usage. Mint marks indicate a recent reported pause. The same wait can appear for two seconds.
+- **Performance** rows appear when the worker supplies rates or step times. Dots mark individual step reports. Estimated iteration times have their own row. A solo comparison appears only when Hot Load has learned a comparable baseline for that worker. Fan speeds and rates use independent scales.
+- **Scheduling changes** show target changes and their reasons. Select one to pin the nearest graph sample. Graphs sample about once per second. Brief changes between samples can appear only in the list. Up to 4,096 changes are retained.
+
+**Export** saves the entire retained timeline, up to 15 minutes, regardless of the selected view. Worker numbers replace names and IDs. Times are relative. Review activity patterns before sharing. **Clear** discards this timeline and starts fresh. The separate Performance history setting is unchanged.
+
 ## Did my worker actually pause?
 
 Open **Dashboard → Diagnostics → Run diagnostics** while your jobs overlap. You can also use **Settings → Pacing diagnostics**. Choose 15, 30 or 60 seconds. Results appear in the dashboard as the check runs. Leave the page and come back, or select **Stop** to review a shorter capture.
@@ -109,6 +122,7 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 | Page | First thing to try |
 | --- | --- |
 | Overview | See why a worker is limited. Use View charts to inspect performance. |
+| Activity | Pin a moment to compare targets, waits, hardware readings and throughput. |
 | Applications | Switch between CPU and GPU. Set weights, caps and protection. Use Manage to change a port or remove an entry. |
 | Performance | Compare counts and averages alone and alongside other work. Keep model, engine and phase consistent. Watch memory pressure, resident bytes and swap. Optional memory limits start after five seconds of sustained pressure. |
 | Automation | Apply a profile now or add a temporary rule. The first match wins. Off suspends rules. Adaptive can learn from stable tagged samples. |

@@ -1,4 +1,4 @@
-Hot Load for Apple Silicon   /   1.3.3
+Hot Load for Apple Silicon   /   1.4.0
 
 CHECK A CONNECTION
 
@@ -100,3 +100,6 @@ Learn solo speed
 In Automation, enable relative learning and select Adaptive. Run a supported worker alone with no GPU cap. Hot Load needs eight stable readings tagged for the same model, engine and phase. Performance compares current speed with that reference. Three fresh readings more than 8% below goal while jobs overlap trigger a warning. Overlap alone does not establish the cause.
 
 Keep one job running after the other finishes. Compare the final shared target with the first solo target for CPU and GPU. A return to 100% means the target was lifted. Actual speed can vary. If no limit appeared, follow the suggested next step in the report.
+
+Activity timeline
+Open Dashboard → Activity. Choose 1, 5 or 15 minutes. Hover across the graphs, click to pin a moment or select a scheduling change. Go live follows new samples. Worker percentages are targets or reservations. Mint marks indicate a recent reported pause. Step dots represent individual reports. Missing values appear as dashes. Export includes up to 15 minutes with numbered workers. Clear discards only this timeline.

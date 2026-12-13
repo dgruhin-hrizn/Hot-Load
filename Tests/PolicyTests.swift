@@ -2,6 +2,7 @@ import Foundation
 
 @main struct Tests {
     static func main() {
+        try! testActivityTimeline()
         try! testPacingCheck()
         try! testLearning()
         let scratch = Store(root:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))

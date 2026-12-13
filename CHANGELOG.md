@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 · Unreleased
+
+- Activity aligns CPU and GPU load, temperature, fans, scheduling targets, pause evidence and available performance readings across a rolling 15-minute window.
+- Pin a moment, jump from a scheduling change to the nearest sample, or export a numbered report with relative times. No additional adapter setup or persistent recording is required.
+
 ## 1.3.3 · December 13, 2026
 
 - Pacing diagnostics compare the last shared CPU or GPU target with the first uninterrupted solo sample. The report distinguishes full recovery, saved maximums, thermal limits and memory pressure.
