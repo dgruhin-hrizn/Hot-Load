@@ -41,28 +41,32 @@ enum SignedUpdate {
         return (v[0],v[1],v[2]) <= (current.majorVersion,current.minorVersion,current.patchVersion)
     }
 
-    static func verify(_ app:URL, version:String, boost:Bool) throws {
+    static func verify(_ app:URL, version:String, predecessor:Bool = false) throws {
         let requirement = "identifier \"local.gpucoordinator.app\" and anchor apple generic and certificate leaf[subject.OU] = " + team + " and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
         _ = try run("/usr/bin/codesign",["--verify","--strict","--deep","-R="+requirement,app.path])
         _ = try run("/usr/sbin/spctl",["--assess","--type","execute",app.path])
         let data = try Data(contentsOf:app.appendingPathComponent("Contents/Info.plist"))
         let names = try FileManager.default.contentsOfDirectory(atPath:app.appendingPathComponent("Contents/MacOS").path)
+        // A legacy Standard installation may be the source of a migration,
+        // never a candidate for the unified update channel.
+        let legacy = predecessor && version.compare("1.3.0",options:.numeric) == .orderedAscending
+        let executables = Set(names)
         guard let plist = try PropertyListSerialization.propertyList(from:data,format:nil) as? [String:Any],
               plist["CFBundleShortVersionString"] as? String == version,
               plist["CFBundleIdentifier"] as? String == "local.gpucoordinator.app",
               let min = plist["LSMinimumSystemVersion"] as? String,
               supports(min,on:ProcessInfo.processInfo.operatingSystemVersion),
-              names.contains("GPUCoordinator"), names.count == (boost ? 2 : 1)
+              executables == ["GPUCoordinator","GPUFanBoost"] || (legacy && executables == ["GPUCoordinator"])
               else { throw UpdateError.invalid }
     }
 
-    static func install(_ app:URL, candidate:URL, current:String, next:String, boost:Bool) throws {
+    static func install(_ app:URL, candidate:URL, current:String, next:String) throws {
         guard next.compare(current,options:.numeric) == .orderedDescending else { throw UpdateError.invalid }
-        try verify(app,version:current,boost:boost)
-        try verify(candidate,version:next,boost:boost)
+        try verify(app,version:current,predecessor:true)
+        try verify(candidate,version:next)
         try exchange(app,candidate)
         do {
-            try verify(app,version:next,boost:boost)
+            try verify(app,version:next)
         } catch {
             guard (try? exchange(app,candidate)) != nil else { throw UpdateError.rollbackFailed }
             throw error
@@ -70,7 +74,7 @@ enum SignedUpdate {
     }
 
     // Extract only known regular files to fresh paths. Never let the archive choose a destination.
-    static func extract(_ archive:URL, digest:String, directory:URL, version:String, boost:Bool) throws -> URL {
+    static func extract(_ archive:URL, digest:String, directory:URL, version:String) throws -> URL {
         guard let size = try archive.resourceValues(forKeys:[.fileSizeKey]).fileSize, size < 32000000 else { throw UpdateError.invalid }
         let hash = SHA256.hash(data:try Data(contentsOf:archive)).map { String(format:"%02x",$0) }.joined()
         guard digest == "sha256:" + hash else { throw UpdateError.invalid }
@@ -93,7 +97,7 @@ enum SignedUpdate {
             let mode = file.hasPrefix("Hot Load.app/Contents/MacOS/") ? 0o755 : 0o644
             try FileManager.default.setAttributes([.posixPermissions:mode],ofItemAtPath:dest.path)
         }
-        try verify(app,version:version,boost:boost)
+        try verify(app,version:version)
         return app
     }
 

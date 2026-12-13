@@ -1,6 +1,6 @@
-# Verify Hot Load 1.2.2
+# Verify Hot Load 1.3.0
 
-From the [v1.2.2 checkout](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.2.2), run `./Tools/verify_release.sh` with the directory containing both app ZIPs. Both apps are signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. Both contain an app named Hot Load. Choose Standard unless you specifically want to try [experimental fan control](Thermals.md).
+From the [v1.3.0 checkout](https://github.com/dgruhin-hrizn/Hot-Load/tree/v1.3.0), run `./Tools/verify_release.sh` with the directory containing the app ZIP. Hot Load is signed by **HORIZN INC**, Team ID `K5K2SPTZVV`, and notarized by Apple. [Experimental fan control](Thermals.md) is bundled and off by default.
 
 ## Check the publisher on your Mac
 
@@ -14,22 +14,22 @@ spctl --assess --type execute --verbose=4 "$app"
 ls -1 "$app/Contents/MacOS"
 ```
 
-Look for `Developer ID Application: HORIZN INC (K5K2SPTZVV)`, an accepted Gatekeeper assessment and `source=Notarized Developer ID`. Standard contains only `GPUCoordinator` in that directory. Fan Boost includes `GPUFanBoost` as well. If you have Xcode command line tools, `xcrun stapler validate "Hot Load.app"` also checks the attached ticket. Neither edition should ask for administrator access at launch. Do not bypass Gatekeeper or remove quarantine.
+Look for `Developer ID Application: HORIZN INC (K5K2SPTZVV)`, an accepted Gatekeeper assessment and `source=Notarized Developer ID`. Expect exactly `GPUCoordinator` and `GPUFanBoost` in that directory. If you have Xcode command line tools, `xcrun stapler validate "Hot Load.app"` also checks the attached ticket. The app should never ask for administrator access at launch. Do not bypass Gatekeeper or remove quarantine.
 
 Apple notarization is a software distribution check. It does not establish that hardware fan control has been tested or that your model is supported. [Report discrepancies privately](https://github.com/dgruhin-hrizn/Hot-Load/security/advisories/new).
 
 ## Check the archives and source
 
-The app ZIPs are signed builds packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.2.2/Docs/SignedDownloads.sha256) pin those exact ZIPs. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
+The app ZIP contains the signed build packaged outside GitHub. The [tagged checksums](https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/SignedDownloads.sha256) pin that exact ZIP. Compare the output of `shasum -a 256` on your ZIP with its entry. A matching hash alone cannot verify publisher identity.
 
-The [tag workflow](../.github/workflows/release.yml) packages the tagged **source** and a **checksum manifest** containing both app hashes and the source hash. GitHub attests those two files. The workflow does not have the Apple signing key or build the signed binaries. The [post-release job](../.github/workflows/verify-downloads.yml) downloads the published apps to a GitHub-hosted Mac and checks them without launching either one.
+The [tag workflow](../.github/workflows/release.yml) packages the tagged **source** and a **checksum manifest** containing the app hash and the source hash. GitHub attests those two files. The workflow does not have the Apple signing key or build the signed binaries. The [post-release job](../.github/workflows/verify-downloads.yml) downloads the published app to a GitHub-hosted Mac and checks it without launching it.
 
 For all files, use an empty directory and a current authenticated [GitHub CLI](https://cli.github.com/). The coordinator itself requires no GitHub account.
 
 ```sh
 set -e
 repo=dgruhin-hrizn/Hot-Load
-v=1.2.2
+v=1.3.0
 gh release download "v$v" --repo "$repo" --pattern "Hot-Load-$v-*"
 for file in "Hot-Load-$v-source.zip" "Hot-Load-$v-SHA256SUMS.txt"; do
   gh attestation verify "$file" --repo "$repo" \
@@ -39,7 +39,7 @@ done
 shasum -a 256 -c "Hot-Load-$v-SHA256SUMS.txt"
 ```
 
-For version 0.3.4, use the [verification instructions from that release](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.3.4/Docs/Verification.md). Expect two verified attestations and three matching checksums. Use the named ZIP files. GitHub's generic source links have different archive contents. [Version 0.3.0](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.3.0/Docs/Verification.md) used a different process with an ad hoc app signature.
+For version 0.3.4, use the [verification instructions from that release](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.3.4/Docs/Verification.md). Expect two verified attestations and two matching checksums. Use the named ZIP files. GitHub's generic source links have different archive contents. [Version 0.3.0](https://github.com/dgruhin-hrizn/Hot-Load/blob/v0.3.0/Docs/Verification.md) used a different process with an ad hoc app signature.
 
 ## Build and inspect locally
 
@@ -50,9 +50,9 @@ On Apple Silicon with macOS 14 or later, extract the verified source ZIP. Review
 python3 Tools/check_bundle.py
 ```
 
-With the checkout for the matching release tag and both downloads saved in the parent folder, run `./Tools/verify_release.sh ..`. It verifies file hashes before extraction, then checks the resource inventory, executable identifiers, architecture, signing certificate, hardened runtime, secure timestamps, notarization tickets and Gatekeeper. Fan Boost also has a pinned digest for its nested helper.
+With the checkout for the matching release tag and the app ZIP saved in the parent folder, run `./Tools/verify_release.sh ..`. It verifies file hashes before extraction, then checks the resource inventory, executable identifiers, architecture, signing certificate, hardened runtime, secure timestamps, notarization tickets and Gatekeeper. Hot Load also has a pinned digest for its nested helper.
 
-Local builds default to ad hoc signatures. Build the separate fan variant with `./build.sh --with-fan-boost`. No third-party package download is needed for the app. The separate Rust SDK uses its [lockfile](../Adapters/Rust/Cargo.lock) when tested with Cargo. Toolchain differences and signature timestamps can change binaries. There is no bit-for-bit reproducibility claim.
+Local builds default to ad hoc signatures. No third-party package download is needed for the app. The separate Rust SDK uses its [lockfile](../Adapters/Rust/Cargo.lock) when tested with Cargo. Toolchain differences and signature timestamps can change binaries. There is no bit-for-bit reproducibility claim.
 
 ## Maintainer signing process
 
@@ -60,7 +60,6 @@ Use a trusted local signing Mac and a reviewed checkout. Never commit a private 
 
 ```sh
 ./build.sh --developer-id "$IDENTITY"
-./build.sh --developer-id "$IDENTITY" --with-fan-boost
 ```
 
-The signed apps are in `build/signed/standard` and `build/signed/boost`. The helper is signed first. Re-signing it afterward invalidates its digest. Sign the app bundle last. Submit each archived app using Apple's [notarization tools](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). After both are accepted, staple and validate each ticket, re-archive, extract and check again. Record the two final ZIP digests in `Docs/SignedDownloads.sha256` before tagging. Use the verified source and manifest from the tag job when publishing. If the certificate rotates, update the public fingerprint in [the verification script](../Tools/verify_release.sh) and document the change.
+The signed app is in `build/signed/unified`. The helper is signed first. Re-signing it afterward invalidates its digest. Sign the app bundle last. Submit the archived app using Apple's [notarization tools](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). After acceptance, staple and validate the ticket, re-archive, extract and check again. Record the final ZIP digest in `Docs/SignedDownloads.sha256` before tagging. Use the verified source and manifest from the tag job when publishing. If the certificate rotates, update the public fingerprint in [the verification script](../Tools/verify_release.sh) and document the change.

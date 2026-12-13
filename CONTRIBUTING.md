@@ -48,7 +48,7 @@ For the full suite run `./test.sh`. The script builds the app and tests the sche
 | Optional fan helper | [Guard](Sources/FanControl.swift) and [watchdog](Helper/Session.swift) | [Handback and socket tests](Tests/ThermalTests.swift) |
 | Release contents | [Packaging](Tools/package.sh) | [Bundle inventory](Tools/check_bundle.py) |
 
-The standard build excludes the elevation path. Tests use fake fan devices and local sockets. Do not run a privileged helper or change real fan settings for a contribution. Describe the effects of changes on fresh installations, retained settings, permissions, network traffic and failure recovery. Disclose significant AI assistance and explain how you verified the result.
+The unified app includes a helper that requires explicit authorization for each fan session. Tests use fake fan devices and local sockets. Do not run a privileged helper or change real fan settings for a contribution. Describe the effects of changes on fresh installations, retained settings, permissions, network traffic and failure recovery. Disclose significant AI assistance and explain how you verified the result.
 
 ## Connect another engine
 

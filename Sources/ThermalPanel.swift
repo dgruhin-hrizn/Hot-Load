@@ -193,11 +193,7 @@ struct ThermalPanel: View {
             }
             if fanPage != false { ThermalReadings(hw:hw,pressure:status.pressure) }
             if isFans {
-                #if ENABLE_FAN_BOOST
                 fans
-                #else
-                caption("Install the Fan Boost edition to apply a fixed RPM or a temperature curve.")
-                #endif
             } else { pacing }
             if !model.message.isEmpty { Text(model.message).font(.caption).foregroundColor(.orange) }
         }.frame(width:394,alignment:.leading)
@@ -258,13 +254,8 @@ struct ThermalPanel: View {
             }
             caption("macOS thermal pressure can reduce targets further. Recovery adds 5 points every 2 seconds. Off disables pacing.")
         }
-        #if ENABLE_FAN_BOOST
         if boost.running { boostControls }
-        #else
-        caption("Fan monitoring is read-only in the standard edition.")
-        #endif
     }
-    #if ENABLE_FAN_BOOST
     private var fixed: Bool { boost.running ? boost.fixedRPM != nil : !fan.showCurve }
     private var entry: String { model.rpmDraft ?? fan.fixedRPM.map(String.init) ?? "" }
     private var parsed: Int? { BoostSettings.parseRPM(entry,in:hw.commonRPM) }
@@ -406,5 +397,4 @@ struct ThermalPanel: View {
             caption("Experimental. Only raises speed. Use Return to macOS to end the curve. Check for Automatic above.")
         }
     }
-    #endif
 }

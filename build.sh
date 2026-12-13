@@ -1,15 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-variant=standard
 identity=""
 usage() {
-    echo 'Usage: ./build.sh [--with-fan-boost] [--developer-id CERTIFICATE_SHA1]' >&2
+    echo 'Usage: ./build.sh [--developer-id CERTIFICATE_SHA1]' >&2
     exit 2
 }
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --with-fan-boost) variant=boost ;;
         --developer-id)
             [[ $# -ge 2 && "$2" =~ ^[0-9a-fA-F]{40}$ ]] || usage
             identity=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
@@ -25,9 +23,7 @@ if [[ -n "$identity" ]]; then
         echo "Requested Developer ID Application identity is unavailable in Keychain." >&2
         exit 1
     fi
-    out="build/signed/$variant"
-elif [[ "$variant" == boost ]]; then
-    out=build/boost
+    out="build/signed/unified"
 fi
 sign_component() {
     if [[ -n "$identity" ]]; then
@@ -49,15 +45,13 @@ iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.ic
 cp Docs/Adapters.md LICENSE Guide.txt PRIVACY.md SECURITY.md Registry/engines.json "$app/Contents/Resources/"
 cp Adapters/{fleet,hotload,gpucoord,relay,lms_watch,mlx_stream}.py "$app/Contents/Resources/Adapters/"
 flags=(-swift-version 5 -O -target arm64-apple-macosx14.0)
-if [[ "$variant" == boost ]]; then
-    helper="$app/Contents/MacOS/GPUFanBoost"
-    swiftc "${flags[@]}" -D FAN_HELPER Sources/{Sensors,FanControl}.swift Helper/*.swift -o "$helper"
-    # Sign first. The app pins the final bytes, including the secure timestamp.
-    sign_component local.gpucoordinator.boost "$helper"
-    digest="$(shasum -a 256 "$helper" | cut -d ' ' -f 1)"
-    printf 'let helperDigest = "%s"\n' "$digest" > "$stage/HelperDigest.swift"
-    flags+=(-D ENABLE_FAN_BOOST "$stage/HelperDigest.swift")
-fi
+helper="$app/Contents/MacOS/GPUFanBoost"
+swiftc "${flags[@]}" -D FAN_HELPER Sources/{Sensors,FanControl}.swift Helper/*.swift -o "$helper"
+# Sign first. The app pins the final bytes, including the secure timestamp.
+sign_component local.gpucoordinator.boost "$helper"
+digest="$(shasum -a 256 "$helper" | cut -d ' ' -f 1)"
+printf 'let helperDigest = "%s"\n' "$digest" > "$stage/HelperDigest.swift"
+flags+=("$stage/HelperDigest.swift")
 swiftc "${flags[@]}" Sources/*.swift -o "$app/Contents/MacOS/GPUCoordinator"
 sign_component local.gpucoordinator.app "$app"
 codesign --verify --deep --strict "$app"

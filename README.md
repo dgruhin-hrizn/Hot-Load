@@ -6,17 +6,17 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 - **Set priorities and limits.** Give CPU and GPU workloads separate priorities and optional maximums.
 - **Include desktop apps.** Watch apps opened from the Dock or Finder and see which adapters are managing them.
-- **Monitor thermals.** See temperatures and fan speeds in both editions. Fan Boost adds fixed RPM holds and temperature curves.
+- **Monitor thermals.** See temperatures and fan speeds immediately. Fixed RPM holds and temperature curves are opt-in.
 
 **Free · MIT · Apple Silicon · macOS 14+**
 
-[Download Standard](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-macOS-arm64.zip) · [Compare editions](#choose-one-download) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
+[Download Hot Load](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.0/Hot-Load-1.3.0-macOS-arm64.zip) · [Install or upgrade](#install-or-upgrade) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
 
 [![Tests](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml/badge.svg)](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml)
 
 > **Before you install**
 >
-> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 1.2.2 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
+> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. One app now includes optional fan control. It is Developer ID signed by **HORIZN INC** and notarized by Apple. Monitoring needs no administrator approval. There is no analytics service or cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
@@ -51,11 +51,11 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s new in 1.2.2
+## What’s new in 1.3.0
 
-Adaptive now uses each token reading once per worker during continuous sharing. A single slow reading could previously raise a 50% target to 60% because it stayed visible for two seconds. Now it raises that target to 55% and waits for a newer measurement. Workers that report at different times have independent one-second adjustment intervals.
+**One download replaces Standard and Fan Boost.** The same app ships through GitHub and Homebrew. Your saved priorities, limits and fan preferences carry over. macOS keeps control of the fans until you explicitly start a session and approve the macOS prompt. [Review fan safety and recovery](Docs/Thermals.md#experimental-fan-boost).
 
-Coming from 1.0.0? The [1.2.2 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.2) also includes these opt-in features.
+Coming from 1.0.0? The [1.3.0 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.0) also includes these opt-in features.
 
 - **Autopilot** is selectable in the menu bar or dashboard. It gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Use Priorities for a saved split, Adaptive for token goals, or Off to pause scheduling.
 - **Applications** starts temporary loopback relays and installs removable CPU launchers for FFmpeg, Blender and HandBrakeCLI. A relay signals demand. It does not modify engines. The launchers wrap new CLI jobs only.
@@ -77,16 +77,30 @@ Open **Dashboard** from the menu bar. Start in **Applications**, add an engine a
 | Applications | Switch between CPU and GPU. Set weights, caps and protection. Use Manage to change a port or remove an entry. |
 | Performance | Compare counts and averages alone and alongside other work. Keep model, engine and phase consistent. Watch memory pressure, resident bytes and swap. Optional memory limits start after five seconds of sustained pressure. |
 | Automation | Apply a profile now or add a temporary rule. The first match wins. Off suspends rules. Adaptive can learn from stable tagged samples. |
-| Cooling | Check fan ownership and thermal limits. In Fan Boost, enter a supported RPM and apply. Return to macOS ends the hold. |
+| Cooling | Check fan ownership and thermal limits. To opt in, enter a supported RPM and apply. Return to macOS ends the hold. |
 | Diagnostics | Test connections, run the isolated scheduler benchmark, manage login and optional release checks, transfer priorities or save a counts-only report. |
 
 [Automation preview](Docs/automation.png) · [Fan Boost dashboard](Docs/dashboard-fans.png) · [Benchmarks and integration coverage](Docs/Compatibility.md) · [CLI and MCP](Docs/Adapters.md#hot-load-10-dashboard) · [Adapter protocol](Docs/Protocol.md)
 
 [Applications](Docs/dashboard-applications.png) · [Performance](Docs/dashboard-performance.png) · [Diagnostics](Docs/dashboard-diagnostics.png)
 
-### Homebrew · Standard edition
+## Install or upgrade
 
-Review the [cask](Casks/hot-load.rb) before trusting it. Skip this if you already installed either edition manually.
+### Direct download
+
+[Download Hot Load 1.3.0 for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.0/Hot-Load-1.3.0-macOS-arm64.zip) · [Verify the signature and checksum](Docs/Verification.md)
+
+Extract **Hot Load.app** into **Applications**, then open it from there. Look for the fan or chip in the menu bar.
+
+**Upgrading from Standard or Fan Boost?** Use the direct download once if you installed manually. The older updater checks edition-specific filenames and executable counts.
+
+1. Wait for jobs using Hot Load relays to finish. If a fan session is active, click **Return to macOS** and confirm every fan shows **Automatic**.
+2. Quit Hot Load from the gear menu. Replace the existing **Hot Load.app** in **Applications** and reopen it. Leave your settings directory in place.
+3. Check your priorities in **Workloads**. A remembered RPM is only a preference. Fan control remains off. Future direct updates use one archive.
+
+### Homebrew
+
+Review the [cask](Casks/hot-load.rb) before trusting it. Skip this if you already installed Hot Load manually.
 
 ~~~sh
 brew tap dgruhin-hrizn/hot-load https://github.com/dgruhin-hrizn/Hot-Load.git
@@ -94,25 +108,12 @@ brew trust --cask dgruhin-hrizn/hot-load/hot-load
 brew install --cask dgruhin-hrizn/hot-load/hot-load
 ~~~
 
-Older Homebrew versions may omit the trust command. If you installed Standard with Homebrew, quit Hot Load and run the following to upgrade. Reopen it from Applications afterward.
+Older Homebrew versions may omit the trust command. If you installed with Homebrew, quit Hot Load and run the following to upgrade. Reopen it from Applications afterward.
 
 ~~~sh
 brew update
 brew upgrade --cask dgruhin-hrizn/hot-load/hot-load
 ~~~
-
-For Fan Boost, use the direct download below. Both editions install as **Hot Load.app**. Choose one installation method to avoid replacing the other edition during an update.
-
-## Choose one download
-
-| [Release 1.2.2](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.2) | What it includes |
-| --- | --- |
-| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
-| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
-
-[Verify the ZIP and publisher](Docs/Verification.md), extract the app and drag **Hot Load.app** to **Applications**. Open it from there and look for a fan or chip in the menu bar. Both editions keep the same settings and launch with boost off.
-
-**Upgrading or switching editions?** Stop any active boost first and confirm all fans say **Automatic** in the fan readings. Quit from the gear menu, replace the application in Applications, then open the new copy.
 
 ## Using the three tabs
 
@@ -164,9 +165,9 @@ A **priority** is the weight you configured. A **target** is the share of worker
 
 ### Fans
 
-The heading shows who controls cooling. Check **Live RPM**, **Target** and **Control** for each fan. Standard provides monitoring. In Fan Boost, choose **Fixed RPM**, enter a speed in the displayed range and click **Apply fixed RPM…**. Approve the macOS prompt. To end a session, click **Return to macOS** at the top of Fans and confirm every fan shows **Automatic**. For temperature-based control, see [Use a temperature curve instead](#use-a-temperature-curve-instead).
+The heading shows who controls cooling. Check **Live RPM**, **Target** and **Control** for each fan. To opt in, choose **Fixed RPM**, enter a speed in the displayed range and click **Apply fixed RPM…**. Approve the macOS prompt. To end a session, click **Return to macOS** at the top of Fans and confirm every fan shows **Automatic**. For temperature-based control, see [Use a temperature curve instead](#use-a-temperature-curve-instead).
 
-<img src="Docs/fans.png" width="432" alt="Fan Boost edition showing per-fan readings, a fixed RPM field and the Apply fixed RPM button">
+<img src="Docs/fans.png" width="432" alt="Fans tab showing per-fan readings, a fixed RPM field and the Apply fixed RPM button">
 
 ## The menu bar
 
@@ -259,7 +260,7 @@ Open **Workloads → Thermal limits** for temperature-based workload pacing. Ope
 
 ### Set a fixed fan speed
 
-1. In the Fan Boost edition, open **Fans → Fixed RPM**. Close other fan utilities and check that each fan shows **Automatic**.
+1. Open **Fans → Fixed RPM**. Close other fan utilities and check that each fan shows **Automatic**.
 2. Type a whole number within the range shown for your Mac, such as **3500** if supported. Click **Apply fixed RPM…** or press Return to save the target and request administrator approval.
 3. Compare **Live RPM** with **Target**. A fan already running at or above your request stays with macOS. A fixed hold has no session timer.
 4. Click **Return to macOS** before changing the target or quitting. Check that every fan shows **Automatic**. A saved target never starts itself.
@@ -272,14 +273,14 @@ Choose **Temperature curve** to vary speed with temperature for up to 30 minutes
 
 ### Build from source
 
-With Xcode command line tools installed, run these commands from the repository root to build the standard app locally.
+With Xcode command line tools installed, run these commands from the repository root to build the unified app locally.
 
 ```sh
 ./build.sh
 open "build/Hot Load.app"
 ```
 
-See [build and verification instructions](Docs/Verification.md#build-and-inspect-locally) for the optional edition. Only one coordinator can own a settings directory. For headless operation, quit the menu app and run `"build/Hot Load.app/Contents/MacOS/GPUCoordinator" --serve`. The [user guide](Guide.txt) covers workload settings and the local relay.
+See [build and verification instructions](Docs/Verification.md#build-and-inspect-locally) for signing details. Only one coordinator can own a settings directory. For headless operation, quit the menu app and run `"build/Hot Load.app/Contents/MacOS/GPUCoordinator" --serve`. The [user guide](Guide.txt) covers workload settings and the local relay.
 
 ## Integrations
 

@@ -2,6 +2,9 @@ import AppKit
 import Foundation
 import Darwin
 
+// The isolated test executable has no helper and never requests authorization.
+let helperDigest = String(repeating:"0",count:64)
+
 final class SimulatedFans: FanDevice {
     var modes = [0,0], targets = [1250,1250]
     var failIndex:Int?
@@ -39,6 +42,16 @@ final class SimulatedFans: FanDevice {
 
 @main struct ThermalTests {
     static func main() throws {
+        let session = BoostSession(simulation:true)
+        var restoredPreferences = BoostSettings()
+        restoredPreferences.fixedRPM = 3500
+        for curve in [true,false] {
+            restoredPreferences.showCurve = curve
+            let restored = try JSONDecoder().decode(BoostSettings.self,from:JSONEncoder().encode(restoredPreferences))
+            session.tick(Snapshot(),policy:ThermalPolicy(),settings:restored)
+            precondition(!session.running && session.fixedRPM == nil && session.requested == 0)
+        }
+        print("PASS saved curve and fixed RPM remain inactive without an explicit start")
         let hw = HardwareSample(temperatures:[.nan, .infinity, 40, 0, -10, 72, 84, 150],
                                 fans:[1200,1250],fanCount:2)
         precondition(hw.average == 78 && hw.hottest == 84 && hw.channels == 2)

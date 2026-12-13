@@ -1,16 +1,6 @@
 import Foundation
 import AppKit
 
-#if !ENABLE_FAN_BOOST
-// Standard builds contain neither the elevation path nor the fan writer.
-final class BoostSession: ObservableObject {
-    let running = false
-    let status = "macOS controls fan speed"
-    init(simulation:Bool = false) {}
-    func stop() {}
-    func tick(_ snap:Snapshot, policy:ThermalPolicy, settings:BoostSettings) {}
-}
-#else
 // No automatic startup. Each session requires an explicit button press and the
 // macOS administrator dialog. The helper has its own timeout if this process dies.
 final class BoostSession: ObservableObject {
@@ -192,4 +182,3 @@ final class BoostSession: ObservableObject {
         last = now
     }
 }
-#endif

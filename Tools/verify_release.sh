@@ -10,13 +10,6 @@ identity=2FFD5095676CB42C7F3F703FF0FF5999B2857486
 stage=$(mktemp -d)
 trap 'rm -r -- "$stage"' EXIT
 (cd "$downloads" && shasum -a 256 -c -) <Docs/SignedDownloads.sha256
-for variant in standard boost; do
-    name="$prefix-macOS-arm64.zip"
-    flags=(--developer-id "$identity" --notarized)
-    if [[ "$variant" == boost ]]; then
-        name="$prefix-Fan-Boost-macOS-arm64.zip"
-        flags+=(--with-fan-boost)
-    fi
-    ditto -x -k "$downloads/$name" "$stage/$variant"
-    python3 Tools/check_bundle.py "${flags[@]}" "$stage/$variant/Hot Load.app"
-done
+name="$prefix-macOS-arm64.zip"
+ditto -x -k "$downloads/$name" "$stage"
+python3 Tools/check_bundle.py --developer-id "$identity" --notarized "$stage/Hot Load.app"

@@ -26,10 +26,5 @@ jobs:
           go version
           cargo --version
           rustc --version
-      - name: Build and test the standard app, SDKs, local servers and simulated fans
+      - name: Build and test the unified app and helper, SDKs, local servers and simulated fans
         run: ./test.sh
-      - name: Compile the optional build without starting its helper
-        run: |
-          ./build.sh --with-fan-boost
-          python3 Tools/check_bundle.py --with-fan-boost "build/boost/Hot Load.app"
-          python3 Tools/check_bundle.py

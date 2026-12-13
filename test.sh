@@ -6,7 +6,7 @@ export PYTHONDONTWRITEBYTECODE=1
 python3 Tools/check_bundle.py
 swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl}.swift Sources/PacingCheck.swift Sources/SetupPlan.swift Tests/SetupTests.swift Tests/PacingTests.swift Tests/LearningTests.swift Tests/PolicyTests.swift -o build/test-policy
 build/test-policy
-swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl,MenuBarLayout}.swift Helper/Session.swift Tests/ThermalTests.swift -o build/test-thermals
+swiftc -swift-version 5 Sources/{Policy,ProcessMeter,Launcher,Archive,Autopilot,Checks,Engine,Memory,Automation,SessionMetrics,Scheduling,Discovery,Thermals,Sensors,FanControl,BoostSession,MenuBarLayout}.swift Helper/Session.swift Tests/ThermalTests.swift -o build/test-thermals
 build/test-thermals
 swiftc -swift-version 5 Sources/MenuFan.swift Tests/MenuFanTests.swift -o build/test-menu-fan
 build/test-menu-fan

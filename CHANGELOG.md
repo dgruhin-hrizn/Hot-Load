@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 · December 12, 2026
+
+- One Apple Silicon download and Homebrew cask replace Standard and Fan Boost. Monitoring needs no administrator access. Manual fan sessions require an explicit start and macOS authorization. Saved fan preferences never start a session.
+- Existing direct installs need a one-time [app replacement](README.md#install-or-upgrade). The unified updater verifies both executables and uses one archive for future updates.
+
 ## 1.2.2 · December 12, 2026
 
 - Adaptive counts a token measurement only once during continuous sharing, even when the adapter reports slowly. Each worker has its own one-second adjustment interval.

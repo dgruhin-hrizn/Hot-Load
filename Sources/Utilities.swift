@@ -9,11 +9,6 @@ import UniformTypeIdentifiers
     @Published var available = false
     @Published var checking = false
     private var pending:(directory:URL,version:String)?
-    #if ENABLE_FAN_BOOST
-    private let boost = true
-    #else
-    private let boost = false
-    #endif
     func discard() {
         if let pending { try? FileManager.default.removeItem(at:pending.directory) }
         pending = nil
@@ -37,7 +32,7 @@ import UniformTypeIdentifiers
               Checks.newer(pending.version,than:current) else { return }
         do {
             let candidate = pending.directory.appendingPathComponent("Hot Load.app")
-            try SignedUpdate.install(app,candidate:candidate,current:current,next:pending.version,boost:boost)
+            try SignedUpdate.install(app,candidate:candidate,current:current,next:pending.version)
         } catch UpdateError.rollbackFailed {
             self.pending = nil
             let alert = NSAlert()
@@ -75,12 +70,11 @@ import UniformTypeIdentifiers
                 message = available ? "Update available · " + tag : "No newer stable release"
                 if enabled && available && Bundle.main.bundleURL.path == "/Applications/Hot Load.app" {
                     let version = String(tag.drop(while:{$0=="v"}))
-                    let file = "Hot-Load-" + version + (boost ? "-Fan-Boost" : "") + "-macOS-arm64.zip"
+                    let file = "Hot-Load-" + version + "-macOS-arm64.zip"
                     guard let asset = release.assets.first(where:{$0.name==file}), let digest = asset.digest,
                           asset.size > 0, asset.size < 32000000,
                           let address = URL(string:"https://github.com/dgruhin-hrizn/Hot-Load/releases/download/" + tag + "/" + file)
                         else { throw UpdateError.invalid }
-                    let edition = boost
                     let transfer = URLSession(configuration:config)
                     defer { transfer.finishTasksAndInvalidate() }
                     let (zip,response) = try await transfer.download(from:address)
@@ -88,7 +82,7 @@ import UniformTypeIdentifiers
                     guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else { throw UpdateError.invalid }
                     let folder = try FileManager.default.url(for:.itemReplacementDirectory,in:.userDomainMask,appropriateFor:Bundle.main.bundleURL,create:true)
                     do {
-                        _ = try await Task.detached { try SignedUpdate.extract(zip,digest:digest,directory:folder,version:version,boost:edition) }.value
+                        _ = try await Task.detached { try SignedUpdate.extract(zip,digest:digest,directory:folder,version:version) }.value
                         guard enabled else { try? FileManager.default.removeItem(at:folder); return }
                         discard()
                         pending = (folder,version)

@@ -1,8 +1,8 @@
 # Thermals on Apple Silicon
 
-Open **Fans** for fan readings and control, or **Workloads → Thermal limits** for temperature-based workload pacing. The gear opens a separate Settings page. The menu bar stays still until the panel closes, while live sensors and pacing continue. On a fresh install or an upgrade from 0.2, **Monitor** shows readings without reducing work. The standard download always leaves fan control with macOS.
+Open **Fans** for fan readings and control, or **Workloads → Thermal limits** for temperature-based workload pacing. The gear opens a separate Settings page. The menu bar stays still until the panel closes, while live sensors and pacing continue. On a fresh install or an upgrade from 0.2, **Monitor** shows readings without reducing work. Hot Load starts with manual fan control off, including after upgrades.
 
-<img src="fans.png" width="432" alt="Fans tab in the Fan Boost edition with simulated readings">
+<img src="fans.png" width="432" alt="Fans tab with simulated readings">
 
 ## What can work on each Mac
 
@@ -11,7 +11,7 @@ Open **Fans** for fan readings and control, or **Workloads → Thermal limits** 
 | Pressure-based pacing | Apple Silicon, macOS 14 or later and a cooperating worker | Unknown pressure alone causes no additional reduction. Apple's own thermal management continues. |
 | GPU temperatures | Readable, plausible GPU channels from AppleSMC | Temperature curves fall back to pressure. No CPU temperature is substituted. |
 | Fan RPM | All reported fans provide plausible readings | The app shows unavailable or no fans. Fanless Macs still support workload pacing. |
-| Experimental boost | Fan Boost edition, valid temperatures, compatible per-fan mode and target keys, all fans automatic and macOS authorization | Disabled or refused. Readable RPM does not guarantee writable controls. |
+| Experimental boost | Valid temperatures, compatible per-fan mode and target keys, all fans automatic and macOS authorization | Disabled or refused. Readable RPM does not guarantee writable controls. |
 
 The design uses capabilities across the M series. Read-only telemetry was checked on an M5 Ultra Mac Studio with 168 usable GPU channels and two fans. Other chip families and macOS releases may expose different keys or none. See the [short hardware test](#hardware-test) and its limits below. The profiles express workload preferences. Apple does not certify the thresholds.
 
@@ -47,14 +47,9 @@ The lower of the two scales wins. Reductions start immediately. Recovery waits t
 
 ## Experimental fan boost
 
-**Manual fan control is experimental.** Hardware testing covers one Mac Studio. Start with the standard edition if you only need workload pacing. Check [the privileged code and its limitations](../SECURITY.md) before granting access.
+**Manual fan control is experimental.** Hardware testing covers one Mac Studio. You can use workload pacing without authorizing fan control. Check [the privileged code and its limitations](../SECURITY.md) before granting access.
 
-Choose the **Fan Boost** ZIP on the [release page](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v0.7.0) and [verify the download](Verification.md). Quit the standard app and replace it with the Fan Boost edition. Both have the same name and share settings. The standard app has no privileged helper. To compile the optional edition yourself, run
-
-```sh
-./build.sh --with-fan-boost
-open "build/boost/Hot Load.app"
-```
+The [unified app](../README.md#install-or-upgrade) includes the signed helper. [Verify the download](Verification.md) before opening it. The helper runs only when you explicitly start a session and approve the macOS authorization prompt. No fan session resumes on launch.
 
 Close other fan utilities, open **Fans → Fixed RPM** and check all fans are in automatic mode. Leave manual control off if in doubt.
 

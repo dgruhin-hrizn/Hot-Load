@@ -1,4 +1,4 @@
-"""Validate the selected variant against source and, optionally, a pinned signing identity."""
+"""Validate the unified app against source and, optionally, a pinned signing identity."""
 import argparse
 import hashlib
 import plistlib
@@ -10,7 +10,6 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("app", type=Path, nargs="?", default=Path("build/Hot Load.app"))
-parser.add_argument("--with-fan-boost", action="store_true")
 parser.add_argument("--developer-id", help="Expected Developer ID Application leaf SHA-1 fingerprint")
 parser.add_argument("--notarized", action="store_true", help="Require stapled ticket and Gatekeeper approval")
 args = parser.parse_args()
@@ -33,8 +32,7 @@ for path in resources:
     if (contents/name).read_bytes() != source.read_bytes():
         sys.exit(f"Resource differs from source: {path}")
 helper = contents / "MacOS/GPUFanBoost"
-if args.with_fan_boost:
-    expected.add("MacOS/GPUFanBoost")
+expected.add("MacOS/GPUFanBoost")
 if args.notarized and (contents / "CodeResources").is_file():
     expected.add("CodeResources")  # Ticket validated by stapler below.
 actual = {str(p.relative_to(contents)) for p in contents.rglob("*") if p.is_file()}
@@ -44,14 +42,11 @@ binary = contents / "MacOS/GPUCoordinator"
 data = binary.read_bytes()
 if b"/Users/" in data:
     sys.exit("Unexpected local home path")
-if args.with_fan_boost:
-    helper_data = helper.read_bytes()
-    if b"/Users/" in helper_data or hashlib.sha256(helper_data).hexdigest().encode() not in data:
-        sys.exit("Fan helper path or pinned digest check failed")
-    if b"/usr/bin/osascript" not in data:
-        sys.exit("Missing fan authorization path")
-elif any(m in data for m in (b"/usr/bin/osascript", b"with administrator privileges", b"GPUFanBoost")):
-    sys.exit("Unexpected elevation code in standard executable")
+helper_data = helper.read_bytes()
+if b"/Users/" in helper_data or hashlib.sha256(helper_data).hexdigest().encode() not in data:
+    sys.exit("Fan helper path or pinned digest check failed")
+if b"/usr/bin/osascript" not in data:
+    sys.exit("Missing fan authorization path")
 if plistlib.loads((contents/"Info.plist").read_bytes()) != plistlib.loads(Path("Info.plist").read_bytes()):
     sys.exit("Unexpected bundle metadata")
 def check_code(target, executable, identifier):
@@ -75,11 +70,10 @@ def check_code(target, executable, identifier):
                 sys.exit("Code signer differs from expected identity")
 
 check_code(app, binary, "local.gpucoordinator.app")
-if args.with_fan_boost:
-    check_code(helper, helper, "local.gpucoordinator.boost")
+check_code(helper, helper, "local.gpucoordinator.boost")
 if args.notarized:
     subprocess.run(["xcrun", "stapler", "validate", app], check=True)
     subprocess.run(["spctl", "--assess", "--type", "execute", "--verbose=2", app], check=True)
-print("PASS", "fan-enabled" if args.with_fan_boost else "standard",
+print("PASS", "unified app and helper",
       "bundle inventory, resources, metadata, architecture and signature")
 print("Executable SHA-256", hashlib.sha256(data).hexdigest())

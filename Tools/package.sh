@@ -15,9 +15,9 @@ import re
 import sys
 prefix = sys.argv[1]
 rows = Path("Docs/SignedDownloads.sha256").read_text().splitlines()
-expected = {prefix + name for name in ("-Fan-Boost-macOS-arm64.zip", "-macOS-arm64.zip")}
-if len(rows) != 2 or not all(re.fullmatch(r"[0-9a-f]{64}  [a-zA-Z0-9.-]+", line) for line in rows):
-    sys.exit("Expected two signed archive digests")
+expected = {prefix + "-macOS-arm64.zip"}
+if len(rows) != 1 or not all(re.fullmatch(r"[0-9a-f]{64}  [a-zA-Z0-9.-]+", line) for line in rows):
+    sys.exit("Expected one signed archive digest")
 if {line[66:] for line in rows} != expected:
     sys.exit("Signed archive names or version mismatch")
 PY

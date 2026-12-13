@@ -52,7 +52,7 @@ Monitor is the default. It displays macOS thermal pressure, fan speeds and GPU t
 
 FAN CONTROL
 
-The standard app only monitors fan speed. In the optional Fan Boost edition, open Fans. Close other fan utilities. Check that every fan says Automatic.
+Fan control starts off. Monitoring needs no administrator access. To request a session, open Fans. Close other fan utilities. Check that every fan says Automatic.
 
 Fixed RPM is the first choice. Enter a whole number in the displayed range. Choose Apply fixed RPM… to remember the target and request administrator approval. The same target applies to all fans, and fans already at or above the target stay with macOS. A hold has no 30-minute timer. Stop the hold before changing its target. Saving never enables automatic startup.
 
