@@ -264,12 +264,25 @@ class Integration(unittest.TestCase):
             worker.report(55)
             first = self.wait(lambda s:s["targets"]["client"] > 50)
             self.assertEqual(first["targets"]["client"],55)
-            # The same file remains readable across a second feedback interval.
-            cached = self.wait(lambda s:s["timestamp"] >= first["timestamp"] + 1.05)
-            self.assertEqual(cached["rates"].get("client"),55)
-            self.assertEqual(cached["targets"]["client"],55)
-            worker.report(55)
-            self.wait(lambda s:s["targets"]["client"] == 60)
+            # Observe the whole lifetime of a single sample. A cached reading
+            # must never trigger another boost, even after the cooldown.
+            def expired(state):
+                if not state["rates"]:
+                    self.assertEqual(state["targets"]["client"],50)
+                    return True
+                self.assertEqual(state["rates"].get("client"),55)
+                self.assertEqual(state["targets"]["client"],55)
+                return False
+            self.wait(expired)
+
+            # Start fresh and keep reporting through the cooldown. A delayed
+            # heartbeat on a busy runner cannot expire the first boost.
+            def boosted(state):
+                if state["targets"]["client"] >= 60:
+                    return True
+                worker.report(55)
+                return False
+            self.assertEqual(self.wait(boosted)["targets"]["client"],60)
             self.wait(lambda s:s["targets"]["client"] == 50 and not s["rates"])
         (self.root/"pulse-client").write_text(f"{time.time()} 1")
         self.wait(lambda s:s["clients"] == ["client"])
