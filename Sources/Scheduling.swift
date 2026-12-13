@@ -62,7 +62,12 @@ struct SoloReference {
     private var samples = [String:[(Double,Double)]]()
     private var lastStamp = [String:Double]()
     mutating func observe(key:String,stamp:Double,rate:Double,now:Double,solo:Bool) -> Double? {
-        if samples.count > 64 { samples.removeAll(); lastStamp.removeAll() }
+        // Rotating models must not reset every other workload's learned goal.
+        if lastStamp[key] == nil, lastStamp.count >= 64,
+           let oldest = lastStamp.min(by: { $0.value < $1.value })?.key {
+            samples.removeValue(forKey:oldest)
+            lastStamp.removeValue(forKey:oldest)
+        }
         var window = (samples[key] ?? []).filter { now-$0.0 < 900 }
         if solo && stamp > (lastStamp[key] ?? -.infinity) {
             window.append((now,rate))

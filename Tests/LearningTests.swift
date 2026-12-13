@@ -1,6 +1,22 @@
 import Foundation
 
 func testLearning() throws {
+    var cache = SoloReference()
+    for i in 0..<64 {
+        _ = cache.observe(key:"model-\(i)",stamp:Double(i),rate:100,now:Double(i),solo:true)
+    }
+    // Refresh the first context, then rotate past the cache limit while sharing.
+    for i in 64...70 {
+        _ = cache.observe(key:"model-0",stamp:Double(i),rate:100,now:Double(i),solo:true)
+    }
+    for i in 71...150 {
+        _ = cache.observe(key:"new-\(i)",stamp:Double(i),rate:35,now:Double(i),solo:false)
+        precondition(cache.observe(key:"model-0",stamp:Double(i),rate:35,now:Double(i),solo:false) == 100)
+        precondition(cache.count("model-1") == 0)
+        if i == 71 { precondition(cache.count("model-2") == 1) }
+    }
+    precondition(cache.observe(key:"model-0",stamp:1000,rate:35,now:1000,solo:false) == nil)
+
     var monitor = LearningMonitor()
     var policy = Policy()
     policy.mode = .adaptive
