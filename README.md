@@ -10,13 +10,13 @@ Hot Load is a menu bar app for sharing CPU and GPU time on Apple Silicon. Give a
 
 **Free · MIT · Apple Silicon · macOS 14+**
 
-[Download Standard](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.1/Hot-Load-1.2.1-macOS-arm64.zip) · [Compare editions](#choose-one-download) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
+[Download Standard](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-macOS-arm64.zip) · [Compare editions](#choose-one-download) · [Website](https://dgruhin-hrizn.github.io/Hot-Load/) · [30-second replay](https://dgruhin-hrizn.github.io/Hot-Load/demo.mp4) · [Releases](https://github.com/dgruhin-hrizn/Hot-Load/releases) · [Verify a download](Docs/Verification.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Connect an engine](Docs/Adapters.md) · [Contribute](CONTRIBUTING.md)
 
 [![Tests](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml/badge.svg)](https://github.com/dgruhin-hrizn/Hot-Load/actions/workflows/ci.yml)
 
 > **Before you install**
 >
-> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 1.2.1 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
+> Monitoring works as soon as you open the app. To share GPU time, at least one workload needs a pacing adapter. Version 1.2.2 comes in two editions, both Developer ID signed by **HORIZN INC** and notarized by Apple. Neither has analytics or a cloud backend. You can [review and build it locally](Docs/Verification.md#build-and-inspect-locally). Development used substantial AI assistance. There has been no independent security audit.
 
 Hot Load was previously called GPU Coordinator. Existing settings and adapter connections carry over.
 
@@ -51,11 +51,11 @@ Select **Period details** or the orange **unconfirmed** count to see each stretc
 
 Hover over a timeline to see the target, reason and recent wait at that moment. **Export** saves an optional text timeline with worker numbers in place of names and IDs. Review timing patterns before sharing. **Clear** discards the in-memory capture. Running a new check replaces it. This check never starts jobs or changes your priorities.
 
-## What’s new in 1.2.1
+## What’s new in 1.2.2
 
-Adaptive now checks each worker’s GPU maximum before moving shares. When you switch between more than 64 model, engine and phase combinations, Hot Load drops the oldest comparison first so active workers keep their learned goals.
+Adaptive now uses each token reading once per worker during continuous sharing. A single slow reading could previously raise a 50% target to 60% because it stayed visible for two seconds. Now it raises that target to 55% and waits for a newer measurement. Workers that report at different times have independent one-second adjustment intervals.
 
-Coming from 1.0.0? The [1.2.1 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.1) also includes these opt-in features.
+Coming from 1.0.0? The [1.2.2 release](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.2) also includes these opt-in features.
 
 - **Autopilot** is selectable in the menu bar or dashboard. It gives arriving interactive work a two-second burst with a twelve-second cooldown. Simulate competition first. Override the detected role in Applications. Explicit ceilings and safety limits still apply. Use Priorities for a saved split, Adaptive for token goals, or Off to pause scheduling.
 - **Applications** starts temporary loopback relays and installs removable CPU launchers for FFmpeg, Blender and HandBrakeCLI. A relay signals demand. It does not modify engines. The launchers wrap new CLI jobs only.
@@ -105,10 +105,10 @@ For Fan Boost, use the direct download below. Both editions install as **Hot Loa
 
 ## Choose one download
 
-| [Release 1.2.1](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.1) | What it includes |
+| [Release 1.2.2](https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.2.2) | What it includes |
 | --- | --- |
-| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.1/Hot-Load-1.2.1-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
-| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.1/Hot-Load-1.2.1-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
+| [Standard for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-macOS-arm64.zip) | Recommended. Workload priorities, adaptive pacing, temperatures and fan RPM. No privileged helper or administrator prompt. |
+| [Fan Boost for Apple Silicon](https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.2.2/Hot-Load-1.2.2-Fan-Boost-macOS-arm64.zip) | All standard features plus experimental fixed RPM holds and temperature curves. Requires administrator approval only when starting boost. Fixed holds have simulation coverage. Short curve handback tests passed on one M5 Ultra Mac Studio. [Read the safety limits first](Docs/Thermals.md#experimental-fan-boost). |
 
 [Verify the ZIP and publisher](Docs/Verification.md), extract the app and drag **Hot Load.app** to **Applications**. Open it from there and look for a fan or chip in the menu bar. Both editions keep the same settings and launch with boost off.
 

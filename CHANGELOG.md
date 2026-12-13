@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 · December 12, 2026
+
+- Adaptive counts a token measurement only once during continuous sharing, even when the adapter reports slowly. Each worker has its own one-second adjustment interval.
+- Cached engine metrics keep their original measurement time. Switching ports or engine types starts a fresh counter comparison.
+
 ## 1.2.1 · December 12, 2026
 
 - Since 1.0.0, the setup assistant previews CPU and GPU priorities and explains adapter capabilities. Diagnostics shows whether each worker paused during each limited period.
