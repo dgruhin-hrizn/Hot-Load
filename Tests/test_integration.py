@@ -157,6 +157,25 @@ class Integration(unittest.TestCase):
             self.fixture.active = False
             self.wait(lambda s:s["targets"] == {"client":100} and not s["rates"])
 
+    def test_adaptive_cap_does_not_amplify_another_goal(self):
+        self.start()
+        path = self.root/"policy.json"
+        policy = json.loads(path.read_text())
+        policy["apps"][-1]["gpuMax"] = 25
+        policy["apps"][-2]["goal"] = 100
+        policy["mode"] = "Adaptive"
+        with contextlib.ExitStack() as stack:
+            workers = {a["id"]:stack.enter_context(Client(a["id"],self.root)) for a in policy["apps"]}
+            workers["client"].report(40)
+            workers["studio"].report(40)
+            self.wait(lambda s:len(s["targets"]) == 4 and len(s["rates"]) == 2)
+            path.write_text(json.dumps(policy))
+            first = self.wait(lambda s:s["targets"].get("studio",0) > 25)
+            self.assertEqual(first["targets"]["client"],25)
+            self.assertEqual(first["targets"]["studio"],30)
+            self.assertEqual(sum(first["targets"].values()),100)
+            self.wait(lambda s:not s["rates"] and set(s["targets"].values()) == {25})
+
     def test_expiring_feedback_and_pulse(self):
         self.start("Adaptive")
         with Client("client",self.root) as worker, Client("ollama",self.root,"request"):

@@ -21,20 +21,28 @@ struct Feedback {
             guard let rate = rates[app.id] else { return false }
             return app.goal != nil && base[app.id] != nil && rate.isFinite && rate > 0
         }
-        extras = extras.filter { base[$0.key] != nil && rates[$0.key] != nil }
+        let valid = Set(eligible.map(\.id))
+        extras = extras.filter { valid.contains($0.key) }
         if eligible.isEmpty { extras.removeAll(); return base }
         if now - last >= 1 {
             last = now
             for app in eligible {
                 let ratio = rates[app.id]! / Double(app.goal!)
                 let step = ratio < 0.92 ? 5 : ratio > 1.08 ? -5 : 0
-                extras[app.id] = max(0, min(40, extras[app.id, default:0] + step))
+                // Limit demand before taking points from peers. Redistributing
+                // an impossible boost later can inflate an unrelated goal.
+                let headroom = app.ceiling(false) - base[app.id]!
+                extras[app.id] = max(0, min(40, headroom, extras[app.id, default:0] + step))
             }
         }
         // Transfer up to 40 points per goal, keeping a floor for each donor.
         var result = base
         let ids = p.apps.map(\.id).filter { base[$0] != nil }
-        let donors = ids.filter { extras[$0, default:0] == 0 }
+        // A worker below goal at its ceiling cannot gain, but should not donate.
+        let constrained = Set(eligible.filter {
+            base[$0.id] == $0.ceiling(false) && rates[$0.id]! < Double($0.goal!) * 0.92
+        }.map(\.id))
+        let donors = ids.filter { extras[$0, default:0] == 0 && !constrained.contains($0) }
         let receivers = ids.filter { extras[$0, default:0] > 0 }
         let available = donors.map { max(0, base[$0]! - 5) }
         let desired = receivers.map { extras[$0]! }

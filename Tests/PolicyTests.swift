@@ -178,6 +178,28 @@ import Foundation
         for i in 5...18 { _ = share(5,Double(i)) }
         precondition(share(5,19) == 90)
         precondition(feedback.allocate(p,["comfyui"],rates:[:],now:20) == ["comfyui":100])
+        do {
+            var limited = p
+            limited.apps[1].gpuMax = 52
+            var controller = Feedback()
+            for tick in 0..<12 {
+                let t = controller.allocate(limited,both,rates:["omlx":30],now:Double(tick))
+                precondition(t == ["comfyui":48,"omlx":52])
+            }
+            // A long period at the maximum should unwind in a single step.
+            precondition(controller.allocate(limited,both,rates:["omlx":120],now:12)["omlx"] == 50)
+            limited.apps[0].goal = 100
+            limited.apps[1].gpuMax = 50
+            let slow = ["comfyui":40.0,"omlx":40.0]
+            precondition(controller.allocate(limited,both,rates:slow,now:13) == limited.targets(both))
+            limited.apps[1].gpuMax = nil
+            _ = controller.allocate(limited,both,rates:slow,now:14)
+            for invalid in [Double.nan, .infinity, 0, -1] {
+                var copy = controller
+                let t = copy.allocate(limited,both,rates:["comfyui":40,"omlx":invalid],now:14.2)
+                precondition(t == ["comfyui":55,"omlx":45])
+            }
+        }
         for n in 3...12 {
             p.add(Workload(id:"worker-\(n)",name:"Other",weight:1,source:.client,goal:100))
             for tick in 0...100 {
