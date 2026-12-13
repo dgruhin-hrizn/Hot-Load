@@ -128,6 +128,7 @@ final class Engine {
     private var thermalController = ThermalController()
     private let sensors = ThermalMonitor()
     private var lastIdle = [String:Double]()
+    private var limitedSince = [String:Double]()
     let discovery: Discovery
     var lab = false
     private var queue: Bool?
@@ -171,6 +172,29 @@ final class Engine {
         onStamp?(time)
         return value
     }
+    // A wait from a previous period of contention can still be inside the
+    // two-second telemetry window. Only count waits during this continuous
+    // limit. Adaptive changes below 100% keep the same window.
+    private func collectPauses(_ snap: inout Snapshot, at now: Date) -> [String:Double] {
+        var current = [String:Double]()
+        for cpu in [false,true] {
+            let targets = cpu ? snap.cpuTargets : snap.targets
+            var reports = [String:Double]()
+            for (id,target) in targets where target < 100 && (cpu || snap.clients.contains(id)) {
+                let name = (cpu ? "pause-cpu-" : "pause-gpu-") + id
+                let since = limitedSince[name] ?? now.timeIntervalSince1970
+                current[name] = since
+                if let pause = sample(name,at:now,ttl:2,after:since) {
+                    reports[id] = pause
+                }
+            }
+            if !reports.isEmpty {
+                if cpu { snap.cpuPauseMS = reports } else { snap.gpuPauseMS = reports }
+            }
+        }
+        return current
+    }
+
     func tick(_ policy: Policy) throws -> Snapshot {
         let now = Date()
         let ready = locked(store.file("ready-comfyui.lock"))
@@ -226,22 +250,11 @@ final class Engine {
         snap.cpuTargets = cpuPlan.shares
         snap.pilotCPU = cpuPlan.reasons
         var requests = Set<String>()
-        for app in cpu {
-            if let pause = sample("pause-cpu-" + app.id,at:now,ttl:2,after:lastIdle["cpu:" + app.id] ?? 0) {
-                if snap.cpuPauseMS == nil { snap.cpuPauseMS = [:] }
-                snap.cpuPauseMS?[app.id] = pause
-            }
-        }
-        for app in policy.apps where snap.cpuTargets[app.id] == nil { lastIdle["cpu:" + app.id] = now.timeIntervalSince1970 }
         snap.detected = discovery.detected(policy,now:now)
         var tagged = [String:(String,Double)]()
         for app in policy.apps {
             if live.contains(app.id) {
                 let since = lastIdle[app.id] ?? 0
-                if let pause = sample("pause-gpu-" + app.id,at:now,ttl:2,after:since) {
-                    if snap.gpuPauseMS == nil { snap.gpuPauseMS = [:] }
-                    snap.gpuPauseMS?[app.id] = pause
-                }
                 var stamp = 0.0
                 if let step = sample("step-" + app.id,at:now,ttl:3,after:since,onStamp:{ stamp = $0 }) {
                     if snap.stepTimestamps == nil { snap.stepTimestamps = [:] }
@@ -336,6 +349,7 @@ final class Engine {
         ThermalController.apply(thermal,status:&cooling,apps:policy.apps,snapshot:&snap)
         snap.cooling = cooling
         memoryGuard.apply(isolated || policy.memoryGuard != true ? .unknown : .read(),now:uptime,policy:policy,snapshot:&snap)
+        let windows = collectPauses(&snap,at:now)
         if last != snap || now.timeIntervalSince(lastWrite) > 0.65 {
             var stamped = snap
             stamped.timestamp = now.timeIntervalSince1970
@@ -343,6 +357,7 @@ final class Engine {
             last = snap
             lastWrite = now
         }
+        limitedSince = windows
         return snap
     }
 }

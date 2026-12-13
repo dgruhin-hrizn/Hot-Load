@@ -97,7 +97,7 @@ A worker can atomically replace a private file alongside its lease with two ASCI
 
 | Filename prefix | Value |
 | --- | --- |
-| `pause-gpu-` or `pause-cpu-` | Milliseconds actually spent in a completed pacing wait. Fresh for two seconds. |
+| `pause-gpu-` or `pause-cpu-` | Milliseconds spent in a completed pacing wait. Valid for up to two seconds during continuous limiting on that resource. Returning to 100% or losing the worker connection clears the evidence. A new limit needs a fresh report. |
 | `step-` | Wall-clock seconds for one completed render step, including any pacing. Fresh for three seconds. |
 | `rate-` | Current tokens per second. |
 

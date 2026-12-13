@@ -29,6 +29,31 @@ func testPacingCheck() throws {
     close(demand)
     check.record(try engine.tick(policy),policy:policy,now:start.addingTimeInterval(1))
     precondition(check.gaps == 2 && check.rows.map(\.last.evidence) == [.free,.idle])
+    // Reapply a limit before the previous wait expires. A continuous limit
+    // on the other resource must retain its own evidence independently.
+    let cpu = lock("cpu-comfyui")
+    defer { close(cpu) }
+    policy.apps[0].cpuMax = 35
+    policy.apps[0].gpuMax = 45
+    let restarted = try engine.tick(policy)
+    precondition(restarted.targets["comfyui"] == 45 && restarted.gpuPauseMS == nil)
+    for resource in ["cpu","gpu"] {
+        try "\(Date().timeIntervalSince1970) 7.25\n".write(
+            to:root.appendingPathComponent("pause-\(resource)-comfyui"),atomically:true,encoding:.utf8)
+    }
+    let both = try engine.tick(policy)
+    precondition(both.cpuPauseMS?["comfyui"] == 7.25 && both.gpuPauseMS?["comfyui"] == 7.25)
+    policy.apps[0].gpuMax = nil
+    policy.apps[0].cpuMax = 30
+    let cpuOnly = try engine.tick(policy)
+    precondition(cpuOnly.cpuPauseMS?["comfyui"] == 7.25 && cpuOnly.gpuPauseMS == nil)
+    policy.mode = .off
+    let off = try engine.tick(policy)
+    precondition(off.cpuPauseMS == nil && off.gpuPauseMS == nil)
+    policy.mode = .auto
+    policy.apps[0].gpuMax = 45
+    let resumed = try engine.tick(policy)
+    precondition(resumed.cpuPauseMS == nil && resumed.gpuPauseMS == nil)
     var mixed = live
     mixed.cpuTargets = ["comfyui":35]
     mixed.cpuPauseMS = ["comfyui":Double.nan]
