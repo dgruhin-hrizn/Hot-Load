@@ -19,8 +19,8 @@ nav,header,footer,.row{display:flex;align-items:center;justify-content:space-bet
 <section class="grid hero"><div><div class="kicker">APPLE SILICON &nbsp; / &nbsp; macOS 14+</div>
 <h1>Keep AI fast<br>while you render.</h1>
 <p>Give interactive work room on your Mac. Hot Load asks cooperating background jobs to slow down when you need the GPU, then releases the limit when you’re done.</p>
-<a class="action" href="https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.0/Hot-Load-1.3.0-macOS-arm64.zip">Download Hot Load ↓</a> <a href="#features">Explore features</a>
-<small>1.3.0 · Free · MIT · Signed and notarized</small></div>
+<a class="action" href="https://github.com/dgruhin-hrizn/Hot-Load/releases/download/v1.3.1/Hot-Load-1.3.1-macOS-arm64.zip">Download Hot Load ↓</a> <a href="#features">Explore features</a>
+<small>1.3.1 · Free · MIT · Signed and notarized</small></div>
 <div class="panel"><div class="kicker">EXPLORE A MEASURED RUN</div>
 <div class="buttons" aria-label="Inference reservation"><button aria-pressed="false">Sharing off</button><button aria-pressed="true">50% reserved</button><button aria-pressed="false">80% reserved</button></div>
 <div aria-live="polite"><div class="row">Inference <b id="tokens">879.1 tok/s</b></div><div class="track"><div id="ll" style="width:62.8%"></div></div>
@@ -31,16 +31,16 @@ nav,header,footer,.row{display:flex;align-items:center;justify-content:space-bet
 <li>Open the menu bar app and choose <b>Dashboard → Applications</b>. Add a workload and test its connection.</li>
 <li>Connect a pacing adapter to a background worker. Monitoring alone cannot limit an arbitrary Mac app.</li>
 <li>Choose <b>Keep at full speed</b> for interactive inference. Start at equal GPU priorities. Look for a measured pause on the background worker before tuning.</li></ol>
-<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/Adapters.md">Connect your engine →</a></div></div></section>
+<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/Adapters.md">Connect your engine →</a></div></div></section>
 <section class="grid" id="test"><div><div class="kicker">30-SECOND BENCHMARK REPLAY</div><h2>See both sides of the tradeoff.</h2><p>In a 1,000-token test with a 15M model, protecting inference helped. Pacing both workers equally slowed both down. Your model, hardware and workload will change the result.</p>
-<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/Compatibility.md">Read the data and reproduce the test →</a></div>
+<a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/Compatibility.md">Read the data and reproduce the test →</a></div>
 <video controls muted playsinline preload="none" poster="poster.jpg" aria-label="Silent replay of measured inference and background throughput"><source src="demo.mp4" type="video/mp4"></video></section>
 <section id="features"><div class="kicker">ONE APP</div><h2>Your Mac. Your limits.</h2><div class="cards">
-<div><h3>Hot Load</h3><p>Independent CPU and GPU priorities, pressure limits, profiles and fan monitoring by default.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.0">Get the signed build →</a></div>
-<div><h3>Fan Boost</h3><p>Manual fan control is included and off by default. Overrides require administrator approval. Check hardware support and safety limits first.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/Thermals.md">Review fan safety →</a></div>
-<div><h3>Build an adapter</h3><p>Use Python, Swift, C++ or Rust to report active work and yield at safe boundaries. Test cancellation and stale budgets.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/Protocol.md">Read protocol v1 →</a></div>
+<div><h3>Hot Load</h3><p>Independent CPU and GPU priorities, pressure limits, profiles and fan monitoring by default.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/releases/tag/v1.3.1">Get the signed build →</a></div>
+<div><h3>Fan Boost</h3><p>Manual fan control is included and off by default. Overrides require administrator approval. Check hardware support and safety limits first.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/Thermals.md">Review fan safety →</a></div>
+<div><h3>Build an adapter</h3><p>Use Python, Swift, C++ or Rust to report active work and yield at safe boundaries. Test cancellation and stale budgets.</p><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/Protocol.md">Read protocol v1 →</a></div>
 </div></section></main>
-<footer>HORIZN INC · Hot Load<nav><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/PRIVACY.md">Privacy</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.0/Docs/Verification.md">Verify downloads</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/issues">Support</a></nav></footer>
+<footer>HORIZN INC · Hot Load<nav><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/PRIVACY.md">Privacy</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/blob/v1.3.1/Docs/Verification.md">Verify downloads</a><a href="https://github.com/dgruhin-hrizn/Hot-Load/issues">Support</a></nav></footer>
 <script>
 const buttons=document.querySelectorAll('button');
 buttons.forEach((button,index)=>button.onclick=()=>{
