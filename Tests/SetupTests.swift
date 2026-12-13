@@ -46,6 +46,28 @@ func testSetupPlan(_ entries:[Entry]) {
     precondition(SetupPlan(entry:om,current:policy,snapshot:active).capability == "CPU and GPU workers connected")
     let request = Snapshot(targets:["omlx":50])
     precondition(SetupPlan(entry:om,current:policy,snapshot:request).capability == "Demand only")
+    var mixed = Snapshot(targets:["omlx":50],cpuTargets:["omlx":100])
+    func setup() -> SetupPlan { SetupPlan(entry:om,current:policy,snapshot:mixed) }
+    precondition(setup().resources.map(\.evidence) == [.demand,.unrestricted])
+    precondition(setup().guidance.contains("GPU adapter"))
+    mixed.clients = ["omlx"]
+    mixed.cpuTargets["omlx"] = 25
+    mixed.gpuPauseMS = ["omlx":3]
+    for invalid in [Double.nan, .infinity, 0, -1] {
+        mixed.cpuPauseMS = ["omlx":invalid]
+        precondition(setup().resources.map(\.evidence) == [.paused(50,3),.pending(25)])
+        precondition(setup().guidance.contains("Diagnostics"))
+    }
+    mixed.cpuPauseMS = ["omlx":0.03]
+    precondition(setup().resources.last!.evidence.summary.contains("<0.1 ms"))
+    precondition(setup().guidance.contains("Activity"))
+    mixed.mode = .off
+    precondition(setup().resources.map(\.evidence) == [.off,.off])
+    precondition(setup().guidance.contains("paused"))
+    mixed.mode = .auto
+    mixed.targets.removeAll()
+    mixed.cpuTargets["omlx"] = 100
+    precondition(setup().resources.map(\.evidence) == [.awaitingTarget,.unrestricted])
     for i in 0..<10 { policy.add(Workload(id:"job-\(i)",name:"Job",weight:1,source:.client)) }
     precondition(policy.valid && SetupPlan(entry:ollama,current:policy,snapshot:idle).preview == nil)
     print("PASS setup ranking, connection signals, registry guidance, port disclosures and CPU/GPU previews")

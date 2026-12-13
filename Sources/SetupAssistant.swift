@@ -48,6 +48,8 @@ struct SetupAssistant: View {
             HStack {
                 Button("Refresh installations") { model.scanInstalled() }
                 Spacer()
+                Button("Open activity") { model.setupOpen = false; model.dashboardPage = .activity }
+                    .help("Compare recent scheduling changes, reported waits and performance.")
                 Button("Open diagnostics") { model.setupOpen = false; model.dashboardPage = .diagnostics }
                     .help("Run a read-only check while your jobs overlap.")
             }
@@ -72,6 +74,13 @@ struct SetupAssistant: View {
                         NSWorkspace.shared.activateFileViewerSelecting([install.url])
                     }.buttonStyle(.link).help("Reveal the detected app or command without launching it.")
                 }
+            }
+            ForEach(plan.resources,id:\.name) { resource in
+                HStack {
+                    Text(resource.name).font(.caption.bold()).frame(width:34,alignment:.leading)
+                    Text(resource.evidence.summary).monospacedDigit()
+                        .foregroundColor(resource.evidence.needsEvidence ? .orange : muted)
+                }.help("Live evidence for this resource. A pause can remain visible for two seconds.")
             }
             Text(plan.guidance).fixedSize(horizontal:false,vertical:true)
             if model.snap.mode == .off {

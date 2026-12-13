@@ -55,8 +55,24 @@ struct SetupPlan {
         return "No active worker"
     }
 
+    var resources:[(name:String,evidence:WorkerEvidence)] {
+        [false,true].compactMap { cpu in
+            WorkerEvidence(snapshot,id:entry.id,cpu:cpu).map { (cpu ? "CPU" : "GPU",$0) }
+        }
+    }
+
     var guidance: String {
         if snapshot.clients.contains(entry.id) || snapshot.cpuTargets[entry.id] != nil {
+            if snapshot.mode == .off { return "The worker is connected. Scheduling is paused." }
+            if resources.contains(where:{ $0.evidence.needsEvidence }) {
+                return "Keep the job running and open Diagnostics to check for a reported pause. A target alone cannot confirm a wait."
+            }
+            if resources.contains(where:{ if case .paused = $0.evidence { return true }; return false }) {
+                return "A recent pause confirms that the worker yielded. Open Activity to compare the target with performance."
+            }
+            if resources.contains(where:{ $0.evidence == .demand }) {
+                return "The CPU worker can yield. GPU demand can influence other jobs, but pacing this app’s GPU work needs a GPU adapter."
+            }
             return "Run another job on the same resource. Check Diagnostics for a recent pause while both are busy."
         }
         if snapshot.targets[entry.id] != nil {

@@ -1,6 +1,44 @@
 import Foundation
 
-// Only fixed strings, local port numbers, and HTTP status codes reach the UI.
+// A GPU reservation and a CPU worker can coexist under one workload ID.
+// A recent wait proves pacing only for the resource with a live limit.
+enum WorkerEvidence:Equatable {
+    case demand, off, awaitingTarget, unrestricted, pending(Int), paused(Int,Double)
+    init?(_ snapshot:Snapshot, id:String, cpu:Bool) {
+        let target = (cpu ? snapshot.cpuTargets : snapshot.targets)[id]
+        if cpu && target == nil { return nil }
+        if !cpu && !snapshot.clients.contains(id) {
+            guard target != nil else { return nil }
+            self = .demand
+            return
+        }
+        guard snapshot.mode != .off else { self = .off; return }
+        guard let target else { self = .awaitingTarget; return }
+        guard target < 100 else { self = .unrestricted; return }
+        if let ms = (cpu ? snapshot.cpuPauseMS : snapshot.gpuPauseMS)?[id], ms.isFinite && ms > 0 {
+            self = .paused(target,ms)
+        } else { self = .pending(target) }
+    }
+    var summary:String {
+        switch self {
+        case .demand: return "Demand only"
+        case .off: return "Connected · scheduling off"
+        case .awaitingTarget: return "Waiting for target"
+        case .unrestricted: return "100% target · unrestricted"
+        case .pending(let target): return "\(target)% target · pause unconfirmed"
+        case .paused(let target,let ms):
+            return "\(target)% target · " + (ms < 0.1 ? "<0.1" : String(format:"%.1f",ms)) + " ms recent pause"
+        }
+    }
+    var needsEvidence:Bool {
+        switch self {
+        case .pending,.awaitingTarget: return true
+        default: return false
+        }
+    }
+}
+
+// Never include request content in connection reports.
 // Never forward server text, headers, credentials or localized network errors.
 struct ConnectionReport {
     enum Level { case success, attention, failure }
@@ -19,15 +57,12 @@ struct ConnectionReport {
 
     static func local(_ app:Workload, snapshot s:Snapshot, hint:String) -> Self {
         let id = app.id
-        let gpu = s.clients.contains(id), cpu = s.cpuTargets[id] != nil
-        if gpu || cpu {
-            let resources = [(gpu,"GPU",s.targets[id],s.gpuPauseMS?[id]),(cpu,"CPU",s.cpuTargets[id],s.cpuPauseMS?[id])]
-            let details = resources.compactMap { connected,name,target,pause -> String? in
-                guard connected else { return nil }
-                guard let target, target < 100 else { return name + " at full speed." }
-                return name + " target \(target)%" + (pause != nil ? " · pause measured." : " · waiting for pause evidence.")
-            }.joined(separator:" ")
-            let waiting = resources.contains { $0.0 && ($0.2 ?? 100) < 100 && $0.3 == nil }
+        let gpu = WorkerEvidence(s,id:id,cpu:false)
+        let cpu = WorkerEvidence(s,id:id,cpu:true)
+        if s.clients.contains(id) || cpu != nil {
+            let details = [gpu.map { "GPU · " + $0.summary },cpu.map { "CPU · " + $0.summary }]
+                .compactMap { $0 }.joined(separator:". ") + "."
+            let waiting = gpu?.needsEvidence == true || cpu?.needsEvidence == true
             return Self(waiting ? .attention : .success,waiting ? "Worker connected · pause unconfirmed" : "Worker connected",
                         details + (waiting ? " Run pacing diagnostics during a longer overlap." : ""))
         }

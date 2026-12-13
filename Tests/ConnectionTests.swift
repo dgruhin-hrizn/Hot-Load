@@ -24,7 +24,12 @@ import Foundation
         precondition(result().level == .success)
         snap.cpuTargets = [app.id:35]
         precondition(result().level == .attention)
+        snap.cpuPauseMS = [app.id:0]
+        precondition(result().level == .attention)
         snap.cpuPauseMS = [app.id:6]
         precondition(result().level == .success)
+        snap.clients = []
+        precondition(result().action.contains("GPU · Demand only") && result().action.contains("CPU · 35%"))
+        precondition(!result().action.contains("12.0 ms"))
     }
 }
